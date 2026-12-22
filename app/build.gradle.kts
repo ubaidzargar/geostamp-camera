@@ -17,8 +17,8 @@ android {
         applicationId = "app.geostamp.camera"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a") // real phones; x86 is only emulators and would double the APK
             if (project.hasProperty("emulator")) abiFilters += "x86_64" // ./gradlew -Pemulator, to test old Android versions

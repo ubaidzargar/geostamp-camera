@@ -19,6 +19,7 @@ import android.graphics.PorterDuff
 import android.location.Location
 import android.media.AudioManager
 import android.media.MediaActionSound
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -404,6 +405,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (Build.VERSION.SDK_INT >= 29) contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            // Without this, size and place stay empty in the photo list and some galleries hide the photo.
+            else @Suppress("DEPRECATION") MediaScannerConnection.scanFile(applicationContext, arrayOf(values.getAsString(MediaStore.MediaColumns.DATA)), null, null)
             return uri
         } catch (e: Throwable) {
             contentResolver.delete(uri, null, null) // only the half-written file made above
