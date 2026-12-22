@@ -6,7 +6,9 @@
     <string name="version">Version %1$s</string>
     <string name="author">App by Yasir Altaf Zargar</string>
     <string name="organisation">Snow Stag</string>
+    <string name="linkedin" translatable="false">in.linkedin.com/in/yasirzargar</string>
     <string name="website" translatable="false">www.snowstag.com</string>
+    <string name="manual_details">Manual details</string>
     <string name="take_photo">Take photo</string>
     <string name="start_recording">Start recording</string>
     <string name="stop_recording">Stop recording</string>
@@ -16,11 +18,31 @@
     <string name="flash_off">Flash is off</string>
     <string name="flash_on">Flash is on</string>
     <string name="open_last">Open last capture</string>
+    <string name="mode_auto">Auto</string>
+    <string name="mode_manual">Manual</string>
+    <string name="mode_hint">%1$s details. Tap to switch.</string>
+    <string name="refresh_map">Get map and address again</string>
+    <string name="refreshing">Getting map and address…</string>
+    <string name="refreshed">Map and address are up to date</string>
+    <string name="refresh_failed">Some details did not arrive. Check internet and location, then tap again.</string>
+    <string name="people_off">Number people is off</string>
+    <string name="people_on">Number people is on</string>
+    <string name="no_people">No faces found to number</string>
+    <plurals name="people"><item quantity="one">%d person numbered</item><item quantity="other">%d people numbered</item></plurals>
+    <string name="loading">Getting GPS and camera ready…</string>
+    <string name="turn">Turn screen: auto, landscape or portrait</string>
+    <string name="turn_auto">Auto: turns with the phone</string>
+    <string name="turn_landscape">Landscape</string>
+    <string name="turn_portrait">Portrait</string>
     <string name="need_camera">Camera permission is needed. Tap here to open app settings.</string>
+    <string name="getting_location">Getting your location…</string>
+    <string name="no_location">No location found. Turn on location, allow it for this app, and try near a window.</string>
+    <string name="no_place">Place not found. Check the name and your internet.</string>
+    <string name="bad_value">Not saved. Please check what you typed.</string>
     <string name="save_failed">Could not save: %1$s</string>
 
-    <string-array name="map_labels"><item>Street</item><item>Satellite</item><item>Terrain</item><item>No map</item></string-array>
-    <string-array name="map_values"><item>street</item><item>satellite</item><item>terrain</item><item>none</item></string-array>
+    <string-array name="map_labels"><item>Satellite with names</item><item>Street</item><item>Satellite</item><item>Terrain</item><item>No map</item></string-array>
+    <string-array name="map_values"><item>hybrid</item><item>street</item><item>satellite</item><item>terrain</item><item>none</item></string-array>
     <string-array name="style_labels"><item>Dark box</item><item>Light box</item><item>Text only</item></string-array>
     <string-array name="style_values"><item>dark</item><item>light</item><item>text</item></string-array>
     <string-array name="position_labels"><item>Bottom</item><item>Top</item></string-array>

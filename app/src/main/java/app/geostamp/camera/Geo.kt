@@ -1,5 +1,8 @@
 package app.geostamp.camera
 
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -36,12 +39,16 @@ object Geo {
         if (countryCode == null || !countryCode.matches(Regex("[A-Z]{2}"))) ""
         else countryCode.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
 
-    /** Parses "lat, lon"; null when the text is something else or out of range. */
-    fun parse(text: String): Pair<Double, Double>? {
-        val parts = text.split(',', ' ').filter { it.isNotBlank() }.map { it.toDoubleOrNull() ?: return null }
-        if (parts.size != 2) return null
-        return (parts[0] to parts[1]).takeIf { it.first in -90.0..90.0 && it.second in -180.0..180.0 }
-    }
+    private val TYPED_TIME = DateTimeFormatter.ofPattern("d/M/uuuu H:m").withResolverStyle(ResolverStyle.STRICT)
+
+    /** Parses a typed "22/12/2026 16:05"; null when it is not a real date and time. */
+    fun time(text: String): LocalDateTime? = runCatching { LocalDateTime.parse(text.trim(), TYPED_TIME) }.getOrNull()
+
+    fun altitude(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it in -500.0..20000.0 }
+
+    fun latitude(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+
+    fun longitude(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
 
     /** Web Mercator position in pixels on the whole world map made of 256 px tiles. */
     fun worldPixel(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {

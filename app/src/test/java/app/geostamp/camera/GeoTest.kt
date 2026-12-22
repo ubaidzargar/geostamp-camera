@@ -21,12 +21,18 @@ class GeoTest {
         assertEquals("", Geo.flag("IND"))
     }
 
-    @Test fun parseAcceptsCoordinatesOnly() {
-        assertEquals(34.08 to 74.79, Geo.parse("34.08, 74.79"))
-        assertEquals(-34.0 to 151.0, Geo.parse("-34 151"))
-        assertNull(Geo.parse("95, 10"))
-        assertNull(Geo.parse("Srinagar, India"))
-        assertNull(Geo.parse(""))
+    @Test fun typedValuesMustMakeSense() {
+        assertEquals(java.time.LocalDateTime.of(2026, 2, 3, 4, 5), Geo.time(" 3/2/2026 4:05 "))
+        assertNull(Geo.time("30/2/2026 10:00"))
+        assertNull(Geo.time("tomorrow"))
+        assertEquals(1580.5, Geo.altitude("1580.5")!!, 0.0)
+        assertNull(Geo.altitude("NaN"))
+        assertNull(Geo.altitude("99999"))
+        assertEquals(-34.5, Geo.latitude(" -34.5 ")!!, 0.0)
+        assertNull(Geo.latitude("95"))
+        assertNull(Geo.latitude(""))
+        assertEquals(151.0, Geo.longitude("151")!!, 0.0)
+        assertNull(Geo.longitude("181"))
     }
 
     @Test fun tileMatchesKnownSlippyMapTile() {

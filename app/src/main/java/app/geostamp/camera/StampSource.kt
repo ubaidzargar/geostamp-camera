@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PointF
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -21,21 +22,27 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.graphics.drawable.toBitmap
 import androidx.preference.PreferenceManager
 import org.json.JSONObject
+import android.net.http.HttpResponseCache
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 /** Everything the renderer draws. */
 data class Stamp(
+    val time: ZonedDateTime,
     val label: String,
+    val icon: Bitmap,
     val title: String,
     val lines: List<String>,
     val map: Bitmap?,
@@ -53,7 +60,8 @@ class StampSource(private val context: Context) {
     private val locations = context.getSystemService(LocationManager::class.java)
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = Executors.newCachedThreadPool()
+    private val tiles = Executors.newFixedThreadPool(4) // its own pool: a map on [io] waits for its tiles
 
     var location: Location? = null
         private set
@@ -62,12 +70,16 @@ class StampSource(private val context: Context) {
     private var map: Bitmap? = null
     private var mapType = ""
     private var logo: Bitmap? = null
+    private val icon = context.getDrawable(R.mipmap.ic_launcher)!!.toBitmap(256, 256)
     private var heading: Float? = null
 
     private var lookedUp: Location? = null
+    private var shownFor: Location? = null
     private var lookedUpKey = ""
     private var lookedUpAt = 0L
     private var lookupComplete = false
+    private var lookupRun = 0
+    private var onRefreshed: ((Boolean) -> Unit)? = null
 
     private val onLocation = LocationListener { accept(it) }
 
@@ -92,14 +104,14 @@ class StampSource(private val context: Context) {
         sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let {
             sensors.registerListener(onRotation, it, SensorManager.SENSOR_DELAY_UI)
         }
-        val manual = typed("manual")
-        if (manual.isNotEmpty()) {
-            location = null
-            findManual(manual)
+        val lat = Geo.latitude(typed("lat"))
+        val lon = Geo.longitude(typed("lon"))
+        if (lat != null && lon != null) {
+            accept(Location(MANUAL).apply { latitude = lat; longitude = lon })
             return
         }
         if (location?.provider == MANUAL) location = null
-        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+        for (provider in listOf(LocationManager.GPS_PROVIDER, FUSED, LocationManager.NETWORK_PROVIDER)) {
             if (provider !in locations.allProviders) continue
             try {
                 locations.getLastKnownLocation(provider)?.takeIf { ageMs(it) < 120_000 }?.let(::accept)
@@ -115,22 +127,27 @@ class StampSource(private val context: Context) {
         sensors.unregisterListener(onRotation)
     }
 
-    fun close() = io.shutdownNow()
-
-    private fun findManual(text: String) {
-        io.execute {
-            val point = Geo.parse(text) ?: runCatching {
-                @Suppress("DEPRECATION")
-                Geocoder(context).getFromLocationName(text, 1)?.firstOrNull()?.let { it.latitude to it.longitude }
-            }.getOrNull()
-            main.post {
-                // Ignore the answer if the setting changed while we were looking.
-                if (point != null && typed("manual") == text) {
-                    accept(Location(MANUAL).apply { latitude = point.first; longitude = point.second })
-                }
-            }
-        }
+    init {
+        // Keeps map tiles on the phone, so a map seen before shows at once.
+        io.execute { attempt("cache") { HttpResponseCache.getInstalled() ?: HttpResponseCache.install(File(context.cacheDir, "http"), 30L shl 20) } }
     }
+
+    fun close() {
+        io.shutdownNow()
+        tiles.shutdownNow()
+    }
+
+    /** Fetches position, address, weather and map again; [done] hears whether everything arrived. */
+    fun refresh(done: (Boolean) -> Unit) {
+        lookedUp = null
+        onRefreshed = done
+        stop()
+        start()
+        lookUp()
+    }
+
+    /** Call every second: tries again after a failed fetch, also when the position does not change. */
+    fun keepFresh() = lookUp()
 
     private fun ageMs(l: Location) = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
 
@@ -145,40 +162,51 @@ class StampSource(private val context: Context) {
     /** Refreshes the online details when we moved, settings changed, data got old, or the last try failed. */
     private fun lookUp() {
         val here = location ?: return
-        val type = prefs.getString("map", "satellite")!!
+        val type = prefs.getString("map", "hybrid")!!
         val wantWeather = prefs.getBoolean("weather", true)
+        // Better no address or map for a moment than one from another place.
+        if (shownFor?.let { near(it, here) } != true) { address = null; weather = null; map = null; shownFor = here }
+        if (type != mapType) { map = null; mapType = type }
+
         val key = "$type $wantWeather"
         val age = SystemClock.elapsedRealtime() - lookedUpAt
         val moved = lookedUp?.let { it.distanceTo(here) > 30 } ?: true
-        val due = key != lookedUpKey || (moved && age > 5_000) || age > if (lookupComplete) 900_000 else 30_000
+        val due = key != lookedUpKey || (moved && age > 5_000) || age > if (lookupComplete) 900_000 else 15_000
         if (lookedUp != null && !due) return
 
-        if (lookedUp?.let { it.distanceTo(here) > 1000 } != false) { address = null; weather = null; map = null }
-        if (type != mapType) map = null
-        mapType = type
         lookedUp = here
         lookedUpKey = key
         lookedUpAt = SystemClock.elapsedRealtime()
         lookupComplete = false
-
-        io.execute {
-            val foundAddress = attempt("address") {
-                @Suppress("DEPRECATION")
-                Geocoder(context).getFromLocation(here.latitude, here.longitude, 1)?.firstOrNull()
-            }
-            main.post { if (lookedUp === here && foundAddress != null) address = foundAddress }
-            val foundWeather = if (wantWeather) attempt("weather") { fetchWeather(here) } else null
-            main.post { if (lookedUp === here && foundWeather != null) weather = foundWeather }
-            val foundMap = TILES[type]?.let { attempt("map") { fetchMap(here, it.first) } }
-            main.post {
-                if (lookedUp === here && lookedUpKey == key) {
-                    if (foundMap != null) map = foundMap
-                    lookupComplete = foundAddress != null && (foundWeather != null || !wantWeather) &&
-                        (foundMap != null || type !in TILES)
+        val run = ++lookupRun
+        var waiting = 0
+        var complete = true
+        // Each part shows as soon as it is there; none waits for another.
+        fun <T> part(what: String, find: () -> T?, show: (T) -> Unit) {
+            waiting++
+            io.execute {
+                val found = attempt(what, find)
+                main.post {
+                    // The position can jump while we wait, for example when manual is switched on.
+                    if (found != null && location?.let { near(it, here) } == true) show(found)
+                    if (found == null) complete = false
+                    if (--waiting == 0 && run == lookupRun) {
+                        lookupComplete = complete
+                        onRefreshed?.invoke(complete)
+                        onRefreshed = null
+                    }
                 }
             }
         }
+        TILES[type]?.let { (layers, _) -> part("map", { fetchMap(here, layers) }) { if (mapType == type) map = it } }
+        if (wantWeather) part("weather", { fetchWeather(here) }) { weather = it }
+        part("address", {
+            @Suppress("DEPRECATION")
+            Geocoder(context).getFromLocation(here.latitude, here.longitude, 1)?.firstOrNull()
+        }) { address = it }
     }
+
+    private fun near(a: Location, b: Location) = a.distanceTo(b) < 250
 
     private fun <T> attempt(what: String, block: () -> T?): T? =
         runCatching(block).onFailure { Log.w(TAG, "$what lookup failed", it) }.getOrNull()
@@ -188,11 +216,7 @@ class StampSource(private val context: Context) {
         connection.connectTimeout = 8_000
         connection.readTimeout = 8_000
         connection.setRequestProperty("User-Agent", "GeoStampCamera/${BuildConfig.VERSION_NAME}")
-        return try {
-            connection.inputStream.use(read)
-        } finally {
-            connection.disconnect()
-        }
+        return connection.inputStream.use(read) // not disconnected, so the next tile reuses the connection
     }
 
     private fun fetchWeather(l: Location): Weather {
@@ -220,19 +244,25 @@ class StampSource(private val context: Context) {
     }
 
     /** Square map picture with [l] in the exact middle and a pin on it. */
-    private fun fetchMap(l: Location, template: String): Bitmap {
+    private fun fetchMap(l: Location, layers: List<String>): Bitmap {
         val zoom = 17
         val (x, y) = Geo.worldPixel(l.latitude, l.longitude, zoom)
         val left = x - MAP_PX / 2
         val top = y - MAP_PX / 2
         val out = Bitmap.createBitmap(MAP_PX, MAP_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        for (tx in Geo.tile(left)..Geo.tile(left + MAP_PX - 1)) for (ty in Geo.tile(top)..Geo.tile(top + MAP_PX - 1)) {
-            if (ty !in 0 until (1 shl zoom)) continue
-            val url = template.replace("{z}", "$zoom").replace("{y}", "$ty")
-                .replace("{x}", "${Math.floorMod(tx, 1 shl zoom)}")
-            val tile = get(url) { BitmapFactory.decodeStream(it) } ?: error("Bad tile $url")
-            canvas.drawBitmap(tile, (tx * 256 - left).toFloat(), (ty * 256 - top).toFloat(), null)
+        val columns = Geo.tile(left)..Geo.tile(left + MAP_PX - 1)
+        val rows = (Geo.tile(top)..Geo.tile(top + MAP_PX - 1)).filter { it in 0 until (1 shl zoom) }
+        val loading = layers.flatMapIndexed { i, layer -> columns.flatMap { tx -> rows.map { ty ->
+            val url = layer.replace("{z}", "$zoom").replace("{y}", "$ty").replace("{x}", "${Math.floorMod(tx, 1 shl zoom)}")
+            // Read to the end first: only then is the tile cached and the connection reused.
+            val tile = tiles.submit(Callable { get(url) { it.readBytes() }.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: error("Bad tile $url") })
+            Triple(i, tile, PointF((tx * 256 - left).toFloat(), (ty * 256 - top).toFloat()))
+        } } }
+        for ((i, tile, at) in loading) {
+            // The map itself is a must; the layers with names on top are a bonus.
+            val bitmap = if (i == 0) tile.get() else runCatching { tile.get() }.getOrNull() ?: continue
+            canvas.drawBitmap(bitmap, at.x, at.y, null)
         }
         val c = MAP_PX / 2f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -241,11 +271,20 @@ class StampSource(private val context: Context) {
         return out
     }
 
-    /** What the user typed for [key], or an empty string. */
-    private fun typed(key: String) = prefs.getString(key, "").orEmpty().trim()
+    /** What the user typed for [key]; empty when nothing was typed or manual details are switched off. */
+    private fun typed(key: String) =
+        if (prefs.getBoolean("manual_on", false)) prefs.getString(key, "").orEmpty().trim() else ""
+
+    /** Where we are, with the typed altitude in place of the measured one. */
+    fun position(): Location? {
+        val l = location ?: return null
+        val typedAltitude = Geo.altitude(typed("own_altitude")) ?: return l
+        return Location(l).apply { altitude = typedAltitude }
+    }
 
     fun current(): Stamp {
-        val l = location
+        val l = position()
+        val time = Geo.time(typed("own_date"))?.atZone(ZoneId.systemDefault()) ?: ZonedDateTime.now()
         val a = address
         val title = typed("place").ifEmpty { listOfNotNull(a?.locality ?: a?.subAdminArea, a?.adminArea, a?.countryName).distinct().joinToString(", ")
             .let { "$it ${Geo.flag(a?.countryCode)}".trim() } }
@@ -256,8 +295,10 @@ class StampSource(private val context: Context) {
                 "dms" -> add(Geo.dms(l.latitude, l.longitude))
             }
             val pattern = prefs.getString("date", "dd/MM/yyyy hh:mm:ss a")
-            add(ZonedDateTime.now().format(DateTimeFormatter.ofPattern("$pattern 'GMT'xxx", Locale.ENGLISH)))
-            weather?.takeIf { prefs.getBoolean("weather", true) }?.let {
+            add(time.format(DateTimeFormatter.ofPattern("$pattern 'GMT'xxx", Locale.ENGLISH)))
+            val ownWeather = typed("own_weather")
+            if (ownWeather.isNotEmpty()) add("Weather $ownWeather")
+            else weather?.takeIf { prefs.getBoolean("weather", true) }?.let {
                 val temp = if (prefs.getString("unit", "c") == "f") "${(it.celsius * 9 / 5 + 32).roundToInt()}°F" else "${it.celsius.roundToInt()}°C"
                 add("Weather $temp ${it.sky}  Wind ${it.windKmh.roundToInt()} km/h  Humidity ${it.humidity}%  Pressure ${it.hpa.roundToInt()} hPa")
             }
@@ -275,7 +316,9 @@ class StampSource(private val context: Context) {
         }.filter { it.isNotBlank() }
         val credit = TILES[mapType]?.second.orEmpty()
         return Stamp(
+            time,
             prefs.getString("label", context.getString(R.string.app_name)).orEmpty().trim(),
+            icon,
             title.ifEmpty { if (l == null) "Finding location…" else "" }, lines, map, credit, logo,
             prefs.getString("style", "dark")!!, prefs.getString("position", "bottom") == "top",
         )
@@ -284,11 +327,18 @@ class StampSource(private val context: Context) {
     companion object {
         private const val TAG = "GeoStamp"
         private const val MANUAL = "manual"
+
+        /** LocationManager.FUSED_PROVIDER, which only has a name from Android 12 on. */
+        const val FUSED = "fused"
         private const val MAP_PX = 512
+        private fun esri(service: String) = "https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/{z}/{y}/{x}"
+
+        /** Map layers from bottom to top, and the credit their owners ask for. */
         private val TILES = mapOf(
-            "street" to ("https://tile.openstreetmap.org/{z}/{x}/{y}.png" to "© OpenStreetMap"),
-            "satellite" to ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" to "© Esri, Maxar"),
-            "terrain" to ("https://a.tile.opentopomap.org/{z}/{x}/{y}.png" to "© OpenStreetMap, OpenTopoMap"),
+            "hybrid" to (listOf("World_Imagery", "Reference/World_Transportation", "Reference/World_Boundaries_and_Places").map(::esri) to "© Esri, Maxar"),
+            "street" to (listOf("https://tile.openstreetmap.org/{z}/{x}/{y}.png") to "© OpenStreetMap"),
+            "satellite" to (listOf(esri("World_Imagery")) to "© Esri, Maxar"),
+            "terrain" to (listOf(esri("World_Topo_Map")) to "© Esri, OpenStreetMap"),
         )
 
         fun logoFile(context: Context) = File(context.filesDir, "logo.png")

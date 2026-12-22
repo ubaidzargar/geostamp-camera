@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/loader"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ic_launcher_bg"
+    android:clickable="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <FrameLayout android:layout_width="260dp" android:layout_height="260dp">
+        <app.geostamp.camera.PulseView android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ImageView android:layout_width="180dp" android:layout_height="180dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/ic_launcher_fg" />
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_name" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/loading" android:textColor="#FFFFFF" android:textSize="16sp" />
+</LinearLayout>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same screen as layout/activity_main.xml, with the buttons left and right of the picture. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="112dp"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageButton android:id="@+id/settings" style="@style/CameraButton" android:contentDescription="@string/settings" android:src="@drawable/ic_tune" />
+            <ImageButton android:id="@+id/turn" style="@style/CameraButton" android:contentDescription="@string/turn" android:src="@drawable/ic_turn" />
+            <ImageButton android:id="@+id/refresh" style="@style/CameraButton" android:contentDescription="@string/refresh_map" android:src="@drawable/ic_map" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/chip"
+                android:gravity="center"
+                android:minWidth="96dp"
+                android:minHeight="48dp"
+                android:paddingHorizontal="8dp"
+                android:textColor="#FFFFFF" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+            <ImageButton android:id="@+id/flash" style="@style/CameraButton" android:contentDescription="@string/flash_off" android:src="@drawable/ic_flash_off" />
+        </LinearLayout>
+
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+
+            <androidx.camera.view.PreviewView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" />
+            <app.geostamp.camera.NumbersView android:id="@+id/numbers" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp">
+
+            <ImageButton android:id="@+id/people" style="@style/CameraButton" android:background="@drawable/toggle" android:contentDescription="@string/people_off" android:src="@drawable/ic_people" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+            <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
+            <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_marginVertical="8dp" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
+            <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:contentDescription="@string/to_video" android:src="@drawable/ic_video" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+            <ImageButton android:id="@+id/last" style="@style/CameraButton" android:contentDescription="@string/open_last" android:visibility="invisible" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <include layout="@layout/loader" />
+</FrameLayout>

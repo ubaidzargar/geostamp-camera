@@ -20,12 +20,18 @@ import kotlin.math.min
 class StampRenderer {
     private var cached: Triple<Stamp, Int, Bitmap>? = null
 
+    /** Where the last stamp went, as parts (0 to 1) of the picture. */
+    @Volatile var area = RectF()
+        private set
+
     fun draw(canvas: Canvas, width: Int, height: Int, stamp: Stamp) {
         val margin = min(width, height) * 0.02f
         val boxWidth = (min(width.toFloat(), height * 1.2f) - 2 * margin).toInt()
         val box = cached?.takeIf { it.first == stamp && it.second == boxWidth }?.third
             ?: render(stamp, boxWidth).also { cached = Triple(stamp, boxWidth, it) }
-        canvas.drawBitmap(box, margin, if (stamp.top) margin else height - margin - box.height, null)
+        val top = if (stamp.top) margin else height - margin - box.height
+        canvas.drawBitmap(box, margin, top, null)
+        area = RectF(margin / width, top / height, (margin + box.width) / width, (top + box.height) / height)
     }
 
     private fun render(stamp: Stamp, width: Int): Bitmap {
@@ -54,7 +60,7 @@ class StampRenderer {
         val textHeight = blocks.sumOf { it.height } + gap * (blocks.size - 1)
         val height = max(textHeight, max(if (stamp.map != null) picture else 0f, logoSize)) + 2 * pad
 
-        val tag = if (stamp.label.isNotEmpty()) unit * 5 else 0f
+        val tag = if (stamp.label.isNotEmpty()) unit * 6 else 0f
         val out = Bitmap.createBitmap(width, (height + tag).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xA6000000.toInt() else 0xD9FFFFFF.toInt() }
@@ -87,24 +93,20 @@ class StampRenderer {
         return out
     }
 
-    /** Small tab with a pin and the label, sitting on the top right edge of the box. */
+    /** Small tab with the app logo and the label, sitting on the top right edge of the box. */
     private fun drawTag(canvas: Canvas, stamp: Stamp, width: Float, height: Float, unit: Float, base: TextPaint, fill: Paint) {
         val paint = TextPaint(base).apply { textSize = unit * 2.6f; typeface = Typeface.DEFAULT_BOLD }
         val text = TextUtils.ellipsize(stamp.label, paint, width * 0.6f, TextUtils.TruncateAt.END).toString()
         val right = width - unit * 3
-        val left = right - paint.measureText(text) - unit * 6
+        val left = right - paint.measureText(text) - unit * 8.5f
         if (stamp.style != "text") {
             val top = floatArrayOf(unit, unit, unit, unit, 0f, 0f, 0f, 0f)
             canvas.drawPath(Path().apply { addRoundRect(left, 0f, right, height, top, Path.Direction.CW) }, fill)
         }
-        val x = left + unit * 2.5f
-        val y = height * 0.42f
-        val r = unit * 1.1f
-        val pin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE53935.toInt() }
-        canvas.drawPath(Path().apply { moveTo(x - r * 0.9f, y + r * 0.45f); lineTo(x + r * 0.9f, y + r * 0.45f); lineTo(x, y + r * 2.2f); close() }, pin)
-        canvas.drawCircle(x, y, r, pin)
-        canvas.drawCircle(x, y, r * 0.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawText(text, left + unit * 4.5f, height / 2 - (paint.ascent() + paint.descent()) / 2, paint)
+        val x = left + unit
+        val y = (height - unit * 5) / 2
+        canvas.drawBitmap(stamp.icon, null, RectF(x, y, x + unit * 5, y + unit * 5), paint)
+        canvas.drawText(text, left + unit * 7, height / 2 - (paint.ascent() + paint.descent()) / 2, paint)
     }
 
     /** Draws on a camera buffer that is still in sensor orientation, so the stamp ends up upright and readable. */

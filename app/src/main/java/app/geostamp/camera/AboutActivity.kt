@@ -16,16 +16,20 @@ class AboutActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_about)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
-            v.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom) // top includes the title bar
             insets
         }
         findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
-        findViewById<View>(R.id.website).setOnClickListener {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(R.string.website)}")))
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(this, R.string.website, Toast.LENGTH_LONG).show()
-            }
+        findViewById<View>(R.id.author).setOnClickListener { open(R.string.linkedin) }
+        findViewById<View>(R.id.website).setOnClickListener { open(R.string.website) }
+    }
+
+    private fun open(address: Int) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(address)}")))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, address, Toast.LENGTH_LONG).show()
         }
     }
 }
