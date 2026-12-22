@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="Look" app:iconSpaceReserved="false">
+        <ListPreference android:key="style" android:title="Stamp style" android:defaultValue="dark" android:entries="@array/style_labels" android:entryValues="@array/style_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="position" android:title="Stamp position" android:defaultValue="bottom" android:entries="@array/position_labels" android:entryValues="@array/position_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="map" android:title="Map" android:defaultValue="satellite" android:entries="@array/map_labels" android:entryValues="@array/map_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="label" android:title="Label on stamp" android:defaultValue="@string/app_name" android:dialogMessage="Small tag above the stamp. Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <Preference android:key="logo" android:title="Logo" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Details" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat android:key="address" android:title="Full address" android:defaultValue="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="coords" android:title="Latitude and longitude" android:defaultValue="decimal" android:entries="@array/coords_labels" android:entryValues="@array/coords_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="date" android:title="Date and time" android:defaultValue="dd/MM/yyyy hh:mm:ss a" android:entries="@array/date_labels" android:entryValues="@array/date_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="weather" android:title="Weather" android:defaultValue="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="unit" android:title="Temperature unit" android:defaultValue="c" android:entries="@array/unit_labels" android:entryValues="@array/unit_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="altitude" android:title="Altitude and GPS accuracy" android:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="compass" android:title="Compass direction" android:defaultValue="true" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Your own details" app:iconSpaceReserved="false">
+        <EditTextPreference android:key="place" android:title="Place name" android:dialogMessage="Shown in bold. Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="own_address" android:title="Address" android:dialogMessage="Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="person" android:title="Person name" android:dialogMessage="Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="contact" android:title="Contact number" android:dialogMessage="Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="details" android:title="More details" android:dialogMessage="One per line, for example Project: Road work" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="note" android:title="Note or hashtags" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Location" app:iconSpaceReserved="false">
+        <EditTextPreference android:key="manual" android:title="Manual location" android:dialogMessage="Type a place name or latitude, longitude. Leave empty to use GPS." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="App" app:iconSpaceReserved="false">
+        <Preference android:key="about" android:title="@string/about" android:summary="@string/author" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

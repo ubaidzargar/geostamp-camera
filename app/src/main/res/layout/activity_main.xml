@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+
+        <ImageButton android:id="@+id/flash" style="@style/CameraButton" android:contentDescription="@string/flash_off" android:src="@drawable/ic_flash_off" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="#FFFFFF" />
+
+        <ImageButton android:id="@+id/settings" style="@style/CameraButton" android:contentDescription="@string/settings" android:src="@drawable/ic_tune" />
+    </LinearLayout>
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/preview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingVertical="12dp">
+
+        <ImageButton android:id="@+id/last" style="@style/CameraButton" android:contentDescription="@string/open_last" android:visibility="invisible" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:contentDescription="@string/to_video" android:src="@drawable/ic_video" />
+        <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_marginHorizontal="16dp" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
+        <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <Space android:layout_width="56dp" android:layout_height="1dp" />
+    </LinearLayout>
+</LinearLayout>
