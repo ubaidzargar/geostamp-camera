@@ -2,18 +2,22 @@ package app.geostamp.camera
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.location.Address
 import android.location.Geocoder
 import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.text.InputType
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -78,19 +82,31 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun saveLogo(uri: Uri) {
             try {
-                val source = ImageDecoder.createSource(requireContext().contentResolver, uri)
-                val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val scale = 512f / max(info.size.width, info.size.height)
-                    if (scale < 1) decoder.setTargetSize(
-                        max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()),
-                    )
-                }
+                val bitmap = if (Build.VERSION.SDK_INT >= 28) decode(uri) else decodeOld(uri)
                 StampSource.logoFile(requireContext()).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             } catch (e: java.io.IOException) {
                 Toast.makeText(requireContext(), getString(R.string.save_failed, e.message), Toast.LENGTH_LONG).show()
             }
             showLogoState()
+        }
+
+        @RequiresApi(28)
+        private fun decode(uri: Uri): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(requireContext().contentResolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val scale = 512f / max(info.size.width, info.size.height)
+            if (scale < 1) decoder.setTargetSize(
+                max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()),
+            )
+        }
+
+        private fun decodeOld(uri: Uri): Bitmap {
+            fun read(options: BitmapFactory.Options) =
+                requireContext().contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            read(options)
+            options.inSampleSize = max(1, max(options.outWidth, options.outHeight) / 512) // rounded down to 1, 2, 4...: never below 512
+            options.inJustDecodeBounds = false
+            return read(options) ?: throw java.io.IOException("not a picture")
         }
     }
 
@@ -125,7 +141,7 @@ class SettingsActivity : AppCompatActivity() {
                 .firstOrNull { it in manager.allProviders && manager.isProviderEnabled(it) } ?: return say(R.string.no_location)
             say(R.string.getting_location)
             try {
-                LocationManagerCompat.getCurrentLocation(manager, provider, null as CancellationSignal?, context.mainExecutor) { found ->
+                LocationManagerCompat.getCurrentLocation(manager, provider, null as CancellationSignal?, ContextCompat.getMainExecutor(context)) { found ->
                     if (found == null) say(R.string.no_location)
                     else lookUp(found.latitude, found.longitude, if (found.hasAltitude()) found.altitude else null)
                 }
@@ -149,7 +165,7 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun geocode(ask: (Geocoder) -> List<Address>?, done: (Address?) -> Unit) {
             val geocoder = Geocoder(requireContext().applicationContext)
-            val main = requireContext().mainExecutor
+            val main = ContextCompat.getMainExecutor(requireContext())
             thread {
                 val address = runCatching { ask(geocoder)?.firstOrNull() }.getOrNull()
                 main.execute { done(address) }

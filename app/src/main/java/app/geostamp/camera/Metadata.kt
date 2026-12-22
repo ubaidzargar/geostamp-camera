@@ -10,7 +10,10 @@ object Metadata {
     /** XMP description with every language kept: non-ASCII letters are written as XML number codes. */
     fun xmp(text: String): String {
         val safe = buildString {
-            text.codePoints().forEach { c ->
+            var i = 0
+            while (i < text.length) {
+                val c = text.codePointAt(i)
+                i += Character.charCount(c)
                 when {
                     c == '\n'.code -> append("&#10;")
                     c < 32 -> Unit

@@ -16,13 +16,13 @@ import android.hardware.SensorManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.location.LocationListenerCompat
 import androidx.preference.PreferenceManager
 import org.json.JSONObject
 import android.net.http.HttpResponseCache
@@ -81,7 +81,8 @@ class StampSource(private val context: Context) {
     private var lookupRun = 0
     private var onRefreshed: ((Boolean) -> Unit)? = null
 
-    private val onLocation = LocationListener { accept(it) }
+    // The Compat one also has the calls that crash before Android 11 when GPS is switched on or off.
+    private val onLocation = LocationListenerCompat { accept(it) }
 
     private val onRotation = object : SensorEventListener {
         private val r = FloatArray(9)

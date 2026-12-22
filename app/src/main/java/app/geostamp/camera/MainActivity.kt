@@ -4,8 +4,10 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.CAMERA
 import android.Manifest.permission.RECORD_AUDIO
+import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -15,6 +17,8 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.PorterDuff
 import android.location.Location
+import android.media.AudioManager
+import android.media.MediaActionSound
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -49,10 +53,12 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.view.video.AudioConfig
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.preference.PreferenceManager
+import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,6 +78,7 @@ class MainActivity : AppCompatActivity() {
 
     private val main = Handler(Looper.getMainLooper())
     private val overlayThread = HandlerThread("overlay").apply { start() }
+    private val sound = MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
     private val saver = Executors.newSingleThreadExecutor()
     private val faceFinder = Executors.newSingleThreadExecutor()
 
@@ -186,7 +193,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) {
             showLoader()
-            askStart.launch(arrayOf(CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+            val storage = if (Build.VERSION.SDK_INT < 29) arrayOf(WRITE_EXTERNAL_STORAGE) else emptyArray()
+            askStart.launch(arrayOf(CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION) + storage)
         }
         showControls()
     }
@@ -225,6 +233,7 @@ class MainActivity : AppCompatActivity() {
         overlayThread.quitSafely()
         source.close()
         faceFinder.shutdown()
+        sound.release()
         saver.shutdown() // lets a photo that is still being saved finish
     }
 
@@ -329,7 +338,13 @@ class MainActivity : AppCompatActivity() {
         // The photo is turned like the screen, also when the phone lies flat or the screen is held in landscape.
         val upright = camera.cameraInfo?.getSensorRotationDegrees(ViewCompat.getDisplay(preview)?.rotation ?: Surface.ROTATION_0)
         shutter.isEnabled = recording != null
+        // Quiet on a silenced phone, and while filming, where the click would be in the video.
+        val click = recording == null && getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL
         camera.takePicture(saver, object : ImageCapture.OnImageCapturedCallback() {
+            override fun onCaptureStarted() {
+                main.post { if (click && !isDestroyed) sound.play(MediaActionSound.SHUTTER_CLICK) }
+            }
+
             override fun onCaptureSuccess(image: ImageProxy) {
                 val result = runCatching { image.use { stampAndSave(it, upright ?: it.imageInfo.rotationDegrees, photoStamp, location, numberPeople) } }
                 main.post {
@@ -365,7 +380,7 @@ class MainActivity : AppCompatActivity() {
             main.post { if (!isDestroyed) Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         }
 
-        val values = media("IMG", "image/jpeg", Environment.DIRECTORY_PICTURES).apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
+        val values = media("IMG", "image/jpeg", Environment.DIRECTORY_PICTURES).apply { if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.IS_PENDING, 1) }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("storage not available")
         try {
             contentResolver.openOutputStream(uri)!!.use { check(photo.compress(Bitmap.CompressFormat.JPEG, 95, it)) { "storage full" } }
@@ -388,7 +403,7 @@ class MainActivity : AppCompatActivity() {
                     saveAttributes()
                 }
             }
-            contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            if (Build.VERSION.SDK_INT >= 29) contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return uri
         } catch (e: Throwable) {
             contentResolver.delete(uri, null, null) // only the half-written file made above
@@ -396,11 +411,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Suppress("DEPRECATION") // Android 9 and older want the full path
     private fun media(prefix: String, mime: String, folder: String) = ContentValues().apply {
         val name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.US))
         put(MediaStore.MediaColumns.DISPLAY_NAME, "${prefix}_$name")
         put(MediaStore.MediaColumns.MIME_TYPE, mime)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoStamp")
+        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/GeoStamp")
+        else {
+            val place = File(Environment.getExternalStoragePublicDirectory(folder), "GeoStamp").apply { mkdirs() }
+            put(MediaStore.MediaColumns.DATA, File(place, "${prefix}_$name.${if (mime == "video/mp4") "mp4" else "jpg"}").path)
+        }
     }
 
     private fun toggleRecording() {
@@ -420,7 +440,7 @@ class MainActivity : AppCompatActivity() {
             .build()
         // Turning the phone restarts the screen, which would cut the video.
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        recording = camera.startRecording(output, AudioConfig.create(granted(RECORD_AUDIO)), mainExecutor) { event ->
+        recording = camera.startRecording(output, AudioConfig.create(granted(RECORD_AUDIO)), ContextCompat.getMainExecutor(this)) { event ->
             status.contentDescription = null
             status.text = DateUtils.formatElapsedTime(event.recordingStats.recordedDurationNanos / 1_000_000_000)
             if (event is VideoRecordEvent.Finalize) {
@@ -440,8 +460,16 @@ class MainActivity : AppCompatActivity() {
     private fun showLast(uri: Uri) {
         lastUri = uri
         last.visibility = View.VISIBLE
-        val thumbnail = runCatching { contentResolver.loadThumbnail(uri, Size(192, 192), null) }.getOrNull()
+        val thumbnail = runCatching { thumbnail(uri) }.getOrNull()
         if (thumbnail != null) last.setImageBitmap(thumbnail) else last.setImageResource(R.drawable.ic_photo)
+    }
+
+    @Suppress("DEPRECATION") // loadThumbnail needs Android 10
+    private fun thumbnail(uri: Uri): Bitmap? = when {
+        Build.VERSION.SDK_INT >= 29 -> contentResolver.loadThumbnail(uri, Size(192, 192), null)
+        contentResolver.getType(uri)?.startsWith("video") == true ->
+            MediaStore.Video.Thumbnails.getThumbnail(contentResolver, ContentUris.parseId(uri), MediaStore.Video.Thumbnails.MINI_KIND, null)
+        else -> MediaStore.Images.Thumbnails.getThumbnail(contentResolver, ContentUris.parseId(uri), MediaStore.Images.Thumbnails.MINI_KIND, null)
     }
 
     private fun openLast() {

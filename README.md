@@ -2,7 +2,7 @@
 
 An Android camera that writes the place, map, time and weather onto photos and videos. No ads, no tracking, no account.
 
-**Install:** download the APK from [Releases](../../releases) and open it on a phone with Android 10 or newer.
+**Install:** download the APK from [Releases](../../releases) and open it on a phone with Android 6 or newer.
 
 ## What it does
 
@@ -14,6 +14,7 @@ An Android camera that writes the place, map, time and weather onto photos and v
 - Type any detail by hand under Settings, Manual details: latitude and longitude, place, address, date and time, altitude, weather, person name, contact number and extra lines. One switch turns them all on or off, and one tap fills the location fields from GPS or a place name
 - Auto or Manual with one tap on the camera screen, and a map button that fetches map and address again
 - Number people in group photos (switch it on in settings, then use the people button): 1, 2, 3 above each face, live in the preview and on the photo, back row first, also in low light (off by default; faces are found on the phone; a face that is turned away or covered can be missed)
+- Shutter sound when a photo is taken; quiet when the phone is on silent or vibrate, and while recording
 - Portrait and landscape: turns with the phone, or fixed with the turn button
 - Dark, light or text-only stamp, at the top or bottom
 - Everything on the stamp, typed details included, is also saved in the photo's EXIF and XMP data; a manual location becomes the photo's GPS position
@@ -38,7 +39,7 @@ Typed details such as a name or contact number stay inside the photo file, so an
 
 ## Check it yourself
 
-The app asks for camera, microphone, location and internet, nothing else. It has no ad, analytics or tracking library; it uses only official AndroidX libraries and OpenCV, listed in `app/build.gradle.kts`. Each release lists the SHA-256 of its APK.
+The app asks for camera, microphone, location and internet, plus storage on Android 9 and older (needed there to save photos), nothing else. It has no ad, analytics or tracking library; it uses only official AndroidX libraries and OpenCV, listed in `app/build.gradle.kts`. Each release lists the SHA-256 of its APK.
 
 ## Build
 

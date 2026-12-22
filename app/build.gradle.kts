@@ -15,11 +15,14 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "app.geostamp.camera"
-        minSdk = 29
+        minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // real phones; x86 is only emulators and would double the APK
+        versionCode = 3
+        versionName = "1.1.1"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a") // real phones; x86 is only emulators and would double the APK
+            if (project.hasProperty("emulator")) abiFilters += "x86_64" // ./gradlew -Pemulator, to test old Android versions
+        }
     }
     buildFeatures { buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = true } } // compressed: a much smaller download
@@ -36,6 +39,7 @@ android {
         signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true // java.time before Android 8
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -43,6 +47,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val camerax = "1.4.2"
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-video:$camerax")
