@@ -34,7 +34,7 @@ These pictures show a simulated phone at a test location.
 - Adds a label with the app logo (you can change or hide it), the country flag, your own note or hashtags, and your own logo
 - Lets you enter any detail yourself under Settings > Manual details, including a person's name, a contact number and extra lines. One switch turns them all on or off, and one tap fills in the location from GPS or a place name
 - Switches between Auto and Manual with one tap on the camera screen. The Map button updates the map and address
-- Can number the people in group photos: 1, 2, 3 above each face, back row first. Turn this on in the settings. Faces are detected only on your phone, and a face that is turned away or covered can be missed
+- Can number the people in group photos: 1, 2, 3 above each face, back row first. Turn this on in the settings, and a People button appears on the camera screen. Tap it to switch numbering on (green) or off (white). Faces are detected only on your phone, and a face that is turned away or covered can be missed
 - Plays a shutter sound, except while recording or when the phone is on silent or vibrate
 - Works in portrait and landscape. It rotates with the phone, or you can fix it with the Turn button
 - Offers a dark, light or text-only stamp, at the top or bottom

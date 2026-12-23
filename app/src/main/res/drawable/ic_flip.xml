@@ -1,3 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A camera with turning arrows: switches between front and back. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFF" android:pathData="M12,6v3l4,-4 -4,-4v3c-4.42,0 -8,3.58 -8,8 0,1.57 0.46,3.03 1.24,4.26L6.7,14.8c-0.45,-0.83 -0.7,-1.79 -0.7,-2.8 0,-3.31 2.69,-6 6,-6zM18.76,7.74L17.3,9.2c0.44,0.84 0.7,1.79 0.7,2.8 0,3.31 -2.69,6 -6,6v-3l-4,4 4,4v-3c4.42,0 8,-3.58 8,-8 0,-1.57 -0.46,-3.03 -1.24,-4.26z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M4,6.500h3.200l1.600,-2.500h6.400l1.600,2.500H20a1.800,1.800 0,0 1,1.800 1.800v10a1.800,1.800 0,0 1,-1.800 1.800H4a1.800,1.800 0,0 1,-1.800 -1.800v-10A1.800,1.800 0,0 1,4 6.500z" />
+    <path android:strokeColor="#2BE0AE" android:strokeWidth="1.700" android:strokeLineJoin="round" android:strokeLineCap="round" android:pathData="M8.200,12.500a3.900,3.900 0,0 1,7 -1.600M15.600,8.700v2.500h-2.500M15.800,13.900a3.900,3.900 0,0 1,-7 1.600M8.400,17.700v-2.500h2.500" />
 </vector>

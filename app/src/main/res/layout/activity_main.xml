@@ -65,8 +65,8 @@
                 <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_gravity="center" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
             </FrameLayout>
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center">
-                <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
-                <ImageButton android:id="@+id/people" style="@style/CameraButton" android:layout_marginStart="8dp" android:background="@drawable/toggle" android:contentDescription="@string/people_off" android:src="@drawable/ic_people" />
+                <TextView android:id="@+id/flip" style="@style/WordButton" android:contentDescription="@string/flip" android:text="@string/label_flip" android:drawableTop="@drawable/ic_flip" />
+                <TextView android:id="@+id/people" style="@style/WordButton" android:layout_marginStart="4dp" android:contentDescription="@string/people_off" android:text="@string/label_people" android:textColor="@color/on_off" android:drawableTop="@drawable/ic_people" android:drawableTint="@color/on_off" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
