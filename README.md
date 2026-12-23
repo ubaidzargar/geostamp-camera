@@ -18,6 +18,19 @@ An Android camera that writes the place, map, time and weather onto photos and v
 
 These pictures show a simulated phone at a test location.
 
+## Number the people in a group photo
+
+![How to turn on the People button, in four steps](docs/people.png)
+
+The People button is off and hidden when you install the app. To use it:
+
+1. Tap **Settings** on the camera screen.
+2. Scroll down to **Group photos** and turn on **Number the people**.
+3. Go back. The **People** button is now on the camera screen (not in Video). Green means on, white means off. Tap it to switch.
+4. Take the photo. Each person gets a number above the head: 1, 2, 3, starting with the back row.
+
+Faces are detected only on your phone. A face that is turned away or covered can be missed.
+
 ## What it does
 
 - Takes photos and videos with the stamp on them, and shows the stamp live on the camera screen
@@ -34,7 +47,7 @@ These pictures show a simulated phone at a test location.
 - Adds a label with the app logo (you can change or hide it), the country flag, your own note or hashtags, and your own logo
 - Lets you enter any detail yourself under Settings > Manual details, including a person's name, a contact number and extra lines. One switch turns them all on or off, and one tap fills in the location from GPS or a place name
 - Switches between Auto and Manual with one tap on the camera screen. The Map button updates the map and address
-- Can number the people in group photos: 1, 2, 3 above each face, back row first. Turn this on in the settings, and a People button appears on the camera screen. Tap it to switch numbering on (green) or off (white). Faces are detected only on your phone, and a face that is turned away or covered can be missed
+- Numbers the people in group photos: 1, 2, 3 above each face. This is off until you [turn it on](#number-the-people-in-a-group-photo)
 - Plays a shutter sound, except while recording or when the phone is on silent or vibrate
 - Works in portrait and landscape. It rotates with the phone, or you can fix it with the Turn button
 - Offers a dark, light or text-only stamp, at the top or bottom
