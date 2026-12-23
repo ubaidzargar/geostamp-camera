@@ -3,6 +3,8 @@
     <!-- Android shows its own start screen with the app icon first; same green as our loading screen. -->
     <style name="Theme.App.Camera" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowSplashScreenBackground">#0F8B79</item>
     </style>
 </resources>

@@ -17,5 +17,19 @@
         <Button android:id="@+id/author" style="@style/Widget.AppCompat.Button.Borderless.Colored" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="32dp" android:text="@string/author" android:textAllCaps="false" android:textSize="20sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/organisation" android:textAppearance="@style/TextAppearance.AppCompat.Subhead" />
         <Button android:id="@+id/website" style="@style/Widget.AppCompat.Button.Borderless.Colored" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/website" android:textAllCaps="false" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:orientation="horizontal">
+            <ImageButton android:id="@+id/snowstag" style="@style/CameraButton" android:contentDescription="@string/open_snowstag" android:src="@drawable/ic_web" />
+            <ImageButton android:id="@+id/linkedin" style="@style/CameraButton" android:contentDescription="@string/open_linkedin" android:src="@drawable/ic_linkedin" />
+            <ImageButton android:id="@+id/github" style="@style/CameraButton" android:contentDescription="@string/open_github" android:src="@drawable/ic_github" />
+        </LinearLayout>
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="32dp" android:text="@string/other_apps" android:textAppearance="@style/TextAppearance.AppCompat.Subhead" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/unpiece" android:textAppearance="@style/TextAppearance.AppCompat.Title" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="@string/unpiece_about" android:textAppearance="@style/TextAppearance.AppCompat.Body1" />
+        <Button android:id="@+id/unpiece" style="@style/Widget.AppCompat.Button.Colored" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/unpiece_install" android:textAllCaps="false" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:orientation="horizontal">
+            <ImageButton android:id="@+id/unpiece_instagram" style="@style/CameraButton" android:contentDescription="@string/open_unpiece_instagram" android:src="@drawable/ic_instagram" />
+            <ImageButton android:id="@+id/unpiece_linkedin" style="@style/CameraButton" android:contentDescription="@string/open_unpiece_linkedin" android:src="@drawable/ic_linkedin" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

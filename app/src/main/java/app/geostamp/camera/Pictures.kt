@@ -22,6 +22,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Makes photos better on the phone itself, with OpenCV: several shots become one, dark rooms get lighter. All pictures are RGB, 8 bit. */
 object Pictures {
@@ -245,18 +246,7 @@ object Pictures {
         val low = smallRgb(shot)
         val mine = bytes(low)
         val its = bytes(lead)
-        // What a point of a given brightness in the leading shot usually is in this one. Far off that: something moved.
-        // Red, green and blue each count, or a moving thing of another colour but the same brightness slips through.
-        val far = FloatArray(its.size / 3)
-        for (colour in 0..2) {
-            val sums = FloatArray(256)
-            val counts = IntArray(256)
-            for (i in colour until its.size step 3) { val v = its[i].toInt() and 255; sums[v] += (mine[i].toInt() and 255).toFloat(); counts[v]++ }
-            for (i in colour until its.size step 3) {
-                val v = its[i].toInt() and 255
-                far[i / 3] = max(far[i / 3], abs((mine[i].toInt() and 255) - sums[v] / counts[v]))
-            }
-        }
+        val far = farOff(its, mine)
         val grey = Mat().also { Imgproc.cvtColor(low, it, Imgproc.COLOR_RGB2GRAY) }
         val bright = bytes(grey)
         grey.release()
@@ -264,8 +254,9 @@ object Pictures {
         off.put(0, 0, far)
         Imgproc.blur(off, off, Size(5.0, 5.0))
         val same = FloatArray(far.size).also { off.get(0, 0, it) }
-        val limit = if (hdr) 20 else 26
-        off.put(0, 0, FloatArray(far.size) { if (isLead) 1f else ((limit - same[it]) / 12f).coerceIn(0f, 1f) })
+        val limit = if (hdr) 40 else 26
+        val soft = if (hdr) 20f else 12f
+        off.put(0, 0, FloatArray(far.size) { if (isLead) 1f else ((limit - same[it]) / soft).coerceIn(0f, 1f) })
         val hole = if (hdr) 9.0 else 5.0
         Imgproc.erode(off, off, Mat.ones(Size(hole, hole), CvType.CV_8U))
         val still = FloatArray(far.size).also { off.get(0, 0, it) }
@@ -277,6 +268,53 @@ object Pictures {
         if (isLead) Core.add(off, Scalar(1e-3), off)
         low.release()
         return off
+    }
+
+    /**
+     * How far each point of [shot] is from what its colour in [lead] says it should be; far off means something moved there.
+     * Both are RGB bytes. A darker or lighter shot also mixes the colours differently, so all three count for each one.
+     */
+    fun farOff(lead: ByteArray, shot: ByteArray): FloatArray {
+        val terms = 13
+        val x = DoubleArray(terms)
+        fun look(point: Int) {
+            x[0] = 1.0
+            for (c in 0..2) { val v = (lead[point * 3 + c].toInt() and 255) / 255.0; x[1 + c] = v; x[4 + c] = v * v; x[7 + c] = sqrt(v) }
+            x[10] = x[1] * x[2]; x[11] = x[2] * x[3]; x[12] = x[1] * x[3]
+        }
+        val rule = Array(3) { DoubleArray(terms) }
+        fun off(point: Int): Double = (0..2).maxOf { c -> var e = -(shot[point * 3 + c].toInt() and 255).toDouble(); for (i in 0 until terms) e += rule[c][i] * x[i]; abs(e) }
+
+        // Find the rule, trust the points less that do not follow it, find it again.
+        repeat(4) { round ->
+            val table = Array(terms) { row -> DoubleArray(terms + 3).also { it[row] = 1e-3 } }
+            for (point in 0 until lead.size / 3 step 3) {
+                look(point)
+                val trust = if (round == 0) 1.0 else 1 / (1 + (off(point) / 8).pow(2))
+                for (i in 0 until terms) {
+                    val t = trust * x[i]
+                    for (j in 0 until terms) table[i][j] += t * x[j]
+                    for (c in 0..2) table[i][terms + c] += t * (shot[point * 3 + c].toInt() and 255)
+                }
+            }
+            solve(table)
+            for (c in 0..2) for (i in 0 until terms) rule[c][i] = table[i][terms + c]
+        }
+        return FloatArray(lead.size / 3) { look(it); off(it).toFloat() }
+    }
+
+    /** Solves the equations in the rows of [table] in place; the answers end up in the columns after the square. */
+    private fun solve(table: Array<DoubleArray>) {
+        for (i in table.indices) {
+            val best = (i until table.size).maxByOrNull { abs(table[it][i]) }!!
+            table[i] = table[best].also { table[best] = table[i] }
+            val by = table[i][i]
+            for (j in i until table[i].size) table[i][j] /= by
+            for (row in table.indices) if (row != i) {
+                val times = table[row][i]
+                if (times != 0.0) for (j in i until table[row].size) table[row][j] -= times * table[i][j]
+            }
+        }
     }
 
     /** Grey and about 512 points long. */

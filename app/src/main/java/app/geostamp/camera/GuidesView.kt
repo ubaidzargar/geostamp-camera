@@ -25,8 +25,8 @@ class GuidesView(context: Context, attrs: AttributeSet?) : View(context, attrs) 
 
     var grid = false
         set(value) { field = value; invalidate() }
-    /** Long side by short side of the picture. */
-    var shape = 4 / 3f
+    /** Long side by short side of the picture; null when it fills this view. */
+    var shape: Float? = null
         set(value) { field = value; invalidate() }
     var message = ""
         set(value) { field = value; invalidate() }
@@ -44,6 +44,7 @@ class GuidesView(context: Context, attrs: AttributeSet?) : View(context, attrs) 
 
     /** Where the picture lies in this view. */
     fun picture(): RectF {
+        val shape = shape ?: return RectF(0f, 0f, width.toFloat(), height.toFloat())
         val wanted = if (height > width) 1 / shape else shape
         val w = min(width.toFloat(), height * wanted)
         val h = w / wanted

@@ -2,22 +2,22 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <SwitchPreferenceCompat android:key="manual_on" android:title="Use manual details" android:defaultValue="false" android:summaryOn="On. Filled fields replace the automatic ones." android:summaryOff="Off. GPS and all details are automatic. Your text stays saved." app:iconSpaceReserved="false" />
     <PreferenceCategory android:title="Location" app:iconSpaceReserved="false">
-        <Preference android:dependency="manual_on" android:key="fetch" android:title="Get my location now" android:summary="Fills the fields below from GPS. You can edit them after." app:iconSpaceReserved="false" />
-        <EditTextPreference android:dependency="manual_on" android:key="search" android:title="Search place by name" android:summary="Fills the fields below from a place name" android:dialogMessage="For example Lal Chowk, Srinagar" android:persistent="false" app:iconSpaceReserved="false" />
-        <EditTextPreference android:dependency="manual_on" android:key="lat" android:title="Latitude" android:dialogMessage="Between -90 and 90, for example 28.612900" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-        <EditTextPreference android:dependency="manual_on" android:key="lon" android:title="Longitude" android:dialogMessage="Between -180 and 180, for example 77.229500" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <Preference android:dependency="manual_on" android:key="fetch" android:title="Get my location now" android:summary="Fills in the fields below using GPS. You can edit them afterwards." app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="search" android:title="Search for a place by name" android:summary="Fills in the fields below using a place name" android:dialogMessage="For example: Lal Chowk, Srinagar" android:persistent="false" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="lat" android:title="Latitude" android:dialogMessage="Between -90 and 90, for example: 28.612900" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="lon" android:title="Longitude" android:dialogMessage="Between -180 and 180, for example: 77.229500" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference android:dependency="manual_on" android:key="place" android:title="Place name" android:dialogMessage="Shown in bold. Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference android:dependency="manual_on" android:key="own_address" android:title="Address" android:dialogMessage="Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference android:dependency="manual_on" android:key="own_altitude" android:title="Altitude in metres" android:dialogMessage="Leave empty to use GPS." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Date and weather" app:iconSpaceReserved="false">
-        <EditTextPreference android:dependency="manual_on" android:key="own_date" android:title="Date and time" android:dialogMessage="Day/month/year hour:minute, for example 22/12/2026 16:05. Leave empty to use the clock." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-        <EditTextPreference android:dependency="manual_on" android:key="own_weather" android:title="Weather" android:dialogMessage="For example 21°C Sunny. Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="own_date" android:title="Date and time" android:dialogMessage="Day/month/year hour:minute, for example: 22/12/2026 16:05. Leave empty to use the current time." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="own_weather" android:title="Weather" android:dialogMessage="For example: 21°C Sunny. Leave empty to fill it in automatically." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="People and notes" app:iconSpaceReserved="false">
-        <EditTextPreference android:dependency="manual_on" android:key="person" android:title="Person name" android:dialogMessage="Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="person" android:title="Person's name" android:dialogMessage="Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference android:dependency="manual_on" android:key="contact" android:title="Contact number" android:dialogMessage="Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <EditTextPreference android:dependency="manual_on" android:key="note" android:title="Note or hashtags" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-        <EditTextPreference android:dependency="manual_on" android:key="details" android:title="More details" android:dialogMessage="One per line, for example Project: Road work" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:dependency="manual_on" android:key="details" android:title="More details" android:dialogMessage="One detail per line, for example: Project: Road work" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>

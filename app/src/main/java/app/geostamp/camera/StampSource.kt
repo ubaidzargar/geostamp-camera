@@ -1,5 +1,11 @@
 package app.geostamp.camera
 
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.HttpsURLConnection
+import java.security.cert.CertificateFactory
+import java.security.KeyStore
+import android.os.Build
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -61,7 +67,7 @@ class StampSource(private val context: Context) {
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newCachedThreadPool()
-    private val tiles = Executors.newFixedThreadPool(4) // its own pool: a map on [io] waits for its tiles
+    private val tiles = Executors.newFixedThreadPool(8) // its own pool: a map on [io] waits for its tiles
 
     var location: Location? = null
         private set
@@ -69,6 +75,7 @@ class StampSource(private val context: Context) {
     private var weather: Weather? = null
     private var map: Bitmap? = null
     private var mapType = ""
+    private val maps = HashMap<String, Bitmap>() // every type fetched for this place, so changing it is instant
     private var logo: Bitmap? = null
     private val icon = context.getDrawable(R.mipmap.ic_launcher)!!.toBitmap(256, 256)
     private var heading: Float? = null
@@ -166,8 +173,8 @@ class StampSource(private val context: Context) {
         val type = prefs.getString("map", "hybrid")!!
         val wantWeather = prefs.getBoolean("weather", true)
         // Better no address or map for a moment than one from another place.
-        if (shownFor?.let { near(it, here) } != true) { address = null; weather = null; map = null; shownFor = here }
-        if (type != mapType) { map = null; mapType = type }
+        if (shownFor?.let { near(it, here) } != true) { address = null; weather = null; map = null; maps.clear(); shownFor = here }
+        if (type != mapType) { map = maps[type]; mapType = type }
 
         val key = "$type $wantWeather"
         val age = SystemClock.elapsedRealtime() - lookedUpAt
@@ -199,7 +206,7 @@ class StampSource(private val context: Context) {
                 }
             }
         }
-        TILES[type]?.let { (layers, _) -> part("map", { fetchMap(here, layers) }) { if (mapType == type) map = it } }
+        TILES[type]?.let { (layers, _) -> part("map", { fetchMap(here, layers) }) { maps[type] = it; if (mapType == type) map = it } }
         if (wantWeather) part("weather", { fetchWeather(here) }) { weather = it }
         part("address", {
             @Suppress("DEPRECATION")
@@ -207,13 +214,34 @@ class StampSource(private val context: Context) {
         }) { address = it }
     }
 
+    /** Fetches the other map types too. Called when the settings open, not always: the map services ask not to load what nobody looks at. */
+    fun loadAllMaps() {
+        val here = location ?: return
+        for ((type, source) in TILES) if (type !in maps) io.execute {
+            val found = attempt("$type map") { fetchMap(here, source.first) } ?: return@execute
+            main.post { if (type !in maps && shownFor?.let { near(it, here) } == true) maps[type] = found }
+        }
+    }
+
     private fun near(a: Location, b: Location) = a.distanceTo(b) < 250
 
     private fun <T> attempt(what: String, block: () -> T?): T? =
         runCatching(block).onFailure { Log.w(TAG, "$what lookup failed", it) }.getOrNull()
 
+    /** Phones before Android 7.1 do not know the authority behind the weather service: what they trust, plus that one. */
+    private val trust by lazy {
+        val known = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        val all = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }
+        for (name in known.aliases()) if (name.startsWith("system:")) all.setCertificateEntry(name, known.getCertificate(name))
+        val extra = context.resources.openRawResource(R.raw.isrg_root_x1).use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
+        all.setCertificateEntry("isrg", extra)
+        val managers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(all) }.trustManagers
+        SSLContext.getInstance("TLS").apply { init(null, managers, null) }.socketFactory
+    }
+
     private fun <T> get(url: String, read: (java.io.InputStream) -> T): T {
         val connection = URL(url).openConnection() as HttpURLConnection
+        if (Build.VERSION.SDK_INT < 25) (connection as? HttpsURLConnection)?.sslSocketFactory = trust
         connection.connectTimeout = 8_000
         connection.readTimeout = 8_000
         connection.setRequestProperty("User-Agent", "GeoStampCamera/${BuildConfig.VERSION_NAME}")

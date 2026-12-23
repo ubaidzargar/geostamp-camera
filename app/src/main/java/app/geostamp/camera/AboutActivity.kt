@@ -21,8 +21,12 @@ class AboutActivity : AppCompatActivity() {
             insets
         }
         findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
-        findViewById<View>(R.id.author).setOnClickListener { open(R.string.linkedin) }
-        findViewById<View>(R.id.website).setOnClickListener { open(R.string.website) }
+        for ((button, address) in listOf(
+            R.id.author to R.string.linkedin, R.id.linkedin to R.string.snowstag_linkedin,
+            R.id.website to R.string.website, R.id.snowstag to R.string.website,
+            R.id.github to R.string.github, R.id.unpiece to R.string.unpiece_site,
+            R.id.unpiece_instagram to R.string.unpiece_instagram, R.id.unpiece_linkedin to R.string.unpiece_linkedin,
+        )) findViewById<View>(button).setOnClickListener { open(address) }
     }
 
     private fun open(address: Int) {

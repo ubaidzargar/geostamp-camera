@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <PreferenceCategory android:title="Camera" app:iconSpaceReserved="false">
-        <SwitchPreferenceCompat android:key="improve" android:title="Clearer photos" android:summary="Lightens dark rooms and removes coloured specks. Saving takes a moment longer." android:defaultValue="true" app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat android:key="vendor" android:title="Night and HDR from the phone maker" android:summary="Used when this phone offers them to other apps. Turn off if Night or HDR gives trouble; the app then uses its own." android:defaultValue="true" app:iconSpaceReserved="false" />
-        <ListPreference android:key="shape" android:title="Photo shape" android:defaultValue="4:3" android:entries="@array/shape_labels" android:entryValues="@array/shape_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="improve" android:title="Clearer photos" android:summary="Brightens dark photos and removes coloured specks. Saving takes a little longer." android:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="vendor" android:title="Use the phone's own Night and HDR" android:summary="Works only if your phone allows it. If Night or HDR has problems, turn this off to use the app's own version." android:defaultValue="true" app:iconSpaceReserved="false" />
+        <ListPreference android:key="photo_shape" android:title="Photo shape" android:defaultValue="full" android:entries="@array/shape_labels" android:entryValues="@array/shape_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat android:key="grid" android:title="Grid lines" android:defaultValue="false" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Look" app:iconSpaceReserved="false">
         <ListPreference android:key="style" android:title="Stamp style" android:defaultValue="dark" android:entries="@array/style_labels" android:entryValues="@array/style_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference android:key="position" android:title="Stamp position" android:defaultValue="bottom" android:entries="@array/position_labels" android:entryValues="@array/position_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <ListPreference android:key="map" android:title="Map" android:defaultValue="hybrid" android:entries="@array/map_labels" android:entryValues="@array/map_values" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-        <EditTextPreference android:key="label" android:title="Label on stamp" android:defaultValue="@string/app_name" android:dialogMessage="Small tag above the stamp. Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <EditTextPreference android:key="label" android:title="Label on stamp" android:defaultValue="@string/app_name" android:dialogMessage="A small label above the stamp. Leave empty to hide it." app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
         <Preference android:key="logo" android:title="Logo" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Details" app:iconSpaceReserved="false">
@@ -23,7 +23,7 @@
         <SwitchPreferenceCompat android:key="compass" android:title="Compass direction" android:defaultValue="true" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Group photos" app:iconSpaceReserved="false">
-        <SwitchPreferenceCompat android:key="number_people" android:title="Number people" android:summary="Adds a people button to the camera screen that writes 1, 2, 3 above each face. Faces are found on the phone only." android:defaultValue="false" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="number_people" android:title="Number the people" android:summary="Adds a button to the camera screen that numbers each person in the photo: 1, 2, 3. Faces are detected only on your phone." android:defaultValue="false" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Manual" app:iconSpaceReserved="false">
         <Preference android:key="manual_details" android:title="@string/manual_details" android:summary="Latitude, longitude, address, date, weather, name and more" app:iconSpaceReserved="false" />

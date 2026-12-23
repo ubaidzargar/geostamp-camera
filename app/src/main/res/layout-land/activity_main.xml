@@ -1,66 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same screen as layout/activity_main.xml. The picture gets the whole height; the buttons lie on the free sides. -->
+<!-- Same screen as layout/activity_main.xml. The picture lies between the buttons, never under them; only the modes are on it. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <FrameLayout
+    <LinearLayout
         android:id="@+id/root"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <include layout="@layout/finder" />
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="80dp"
+            android:id="@+id/side"
+            android:layout_width="64dp"
             android:layout_height="match_parent"
-            android:layout_gravity="start"
-            android:gravity="center"
+            android:paddingVertical="8dp"
+            android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <ImageButton android:id="@+id/settings" style="@style/CameraButton" android:contentDescription="@string/settings" android:src="@drawable/ic_tune" />
-            <ImageButton android:id="@+id/turn" style="@style/CameraButton" android:contentDescription="@string/turn" android:src="@drawable/ic_turn" />
-            <ImageButton android:id="@+id/refresh" style="@style/CameraButton" android:contentDescription="@string/refresh_map" android:src="@drawable/ic_map" />
+            <TextView android:id="@+id/settings" style="@style/WordButton" android:contentDescription="@string/settings" android:text="@string/settings_short" android:drawableTop="@drawable/ic_tune" />
+            <TextView android:id="@+id/turn" style="@style/WordButton" android:contentDescription="@string/turn" android:text="@string/label_turn" android:drawableTop="@drawable/ic_turn" />
+            <TextView android:id="@+id/refresh" style="@style/WordButton" android:contentDescription="@string/refresh_map" android:text="@string/label_map" android:drawableTop="@drawable/ic_map" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
             <TextView
                 android:id="@+id/status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
+                android:layout_marginHorizontal="2dp"
                 android:background="@drawable/chip"
                 android:gravity="center"
                 android:minHeight="48dp"
                 android:textColor="#FFFFFF" />
-            <TextView android:id="@+id/timer" style="@style/TimerButton" />
-            <ImageButton android:id="@+id/flash" style="@style/CameraButton" android:contentDescription="@string/flash_off" android:src="@drawable/ic_flash_off" />
+            <TextView android:id="@+id/timer" style="@style/WordButton" android:contentDescription="@string/timer_off" android:text="@string/label_timer" android:drawableTop="@drawable/ic_timer" />
+            <TextView android:id="@+id/flash" style="@style/WordButton" android:contentDescription="@string/flash_off" android:text="@string/off" android:drawableTop="@drawable/ic_flash_off" />
         </LinearLayout>
+
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <include layout="@layout/finder" />
+
+            <!-- At the top, so it stays clear of the stamp. -->
+            <ScrollView android:id="@+id/modes_scroll" android:requiresFadingEdge="vertical" android:fadingEdgeLength="40dp" android:saveEnabled="false" android:layout_width="wrap_content" android:layout_height="168dp" android:layout_gravity="top|end" android:layout_margin="8dp" android:background="@drawable/panel" android:scrollbars="none">
+                <LinearLayout android:id="@+id/modes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical" />
+            </ScrollView>
+        </FrameLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="92dp"
             android:layout_height="match_parent"
-            android:layout_gravity="end"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:gravity="center"
+            android:orientation="vertical">
 
-            <ScrollView android:id="@+id/modes_scroll" android:saveEnabled="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scrollbars="none">
-                <LinearLayout android:id="@+id/modes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/panel" android:gravity="center" android:orientation="vertical" />
-            </ScrollView>
-
-            <LinearLayout
-                android:layout_width="84dp"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageButton android:id="@+id/people" style="@style/CameraButton" android:background="@drawable/toggle" android:contentDescription="@string/people_off" android:src="@drawable/ic_people" />
-                <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
-                <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
-                <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_marginVertical="8dp" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
-                <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:contentDescription="@string/take_photo" android:src="@drawable/ic_photo" />
-                <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
-                <ImageButton android:id="@+id/last" style="@style/CameraButton" android:contentDescription="@string/open_last" android:visibility="invisible" />
-            </LinearLayout>
+            <ImageButton android:id="@+id/people" style="@style/CameraButton" android:background="@drawable/toggle" android:contentDescription="@string/people_off" android:src="@drawable/ic_people" />
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+            <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
+            <FrameLayout android:layout_width="92dp" android:layout_height="92dp">
+                <ProgressBar android:id="@+id/wait" style="?android:attr/progressBarStyleHorizontal" android:layout_width="92dp" android:layout_height="92dp" android:contentDescription="@string/making_photo" android:max="1000" android:progressDrawable="@drawable/wait_ring" android:visibility="invisible" />
+                <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_gravity="center" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
+            </FrameLayout>
+            <!-- The last photo; while filming, the button that takes a photo. -->
+            <FrameLayout android:layout_width="match_parent" android:layout_height="60dp">
+                <ImageButton android:id="@+id/last" android:layout_width="52dp" android:layout_height="52dp" android:layout_gravity="center" android:background="@drawable/round" android:contentDescription="@string/open_last" android:scaleType="centerCrop" android:visibility="invisible" />
+                <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:layout_gravity="center" android:contentDescription="@string/take_photo" android:src="@drawable/ic_photo" />
+            </FrameLayout>
+            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
         </LinearLayout>
-    </FrameLayout>
+    </LinearLayout>
 
     <include layout="@layout/loader" />
 </FrameLayout>

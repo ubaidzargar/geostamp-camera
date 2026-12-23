@@ -6,6 +6,8 @@
     </style>
     <style name="Theme.App.Camera" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
     </style>
     <style name="CameraButton">
         <item name="android:layout_width">48dp</item>
@@ -14,14 +16,15 @@
         <item name="android:scaleType">fitCenter</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
     </style>
-    <!-- Shows a clock, or the seconds when the timer is set. -->
-    <style name="TimerButton">
-        <item name="android:layout_width">48dp</item>
+    <!-- An icon with a word under it, for icons that do not speak for themselves. -->
+    <style name="WordButton">
+        <item name="android:layout_width">52dp</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:maxLines">1</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">11dp</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
     </style>
 </resources>

@@ -18,10 +18,33 @@
     <string name="flash_auto">Flash is automatic</string>
     <string name="timer_off">Self-timer is off</string>
     <string name="timer_on">Self-timer: %d seconds</string>
-    <string name="seconds">%ds</string>
+    <string name="seconds">%d s</string>
     <string name="brightness">Brightness</string>
-    <string name="focus_locked">Focus and brightness are locked. Tap the picture to unlock.</string>
+    <string name="focus_locked">Focus and brightness are locked. Tap the screen to unlock them.</string>
     <string name="hold_still">Hold still…</string>
+    <string name="making_photo">Creating the photo</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="label_timer">Timer</string>
+    <string name="flash_not_series">The flash is not available in Night and HDR</string>
+    <string name="flash_none">This camera does not have a flash</string>
+    <string name="open_snowstag">Visit the Snow Stag website</string>
+    <string name="open_linkedin">Snow Stag on LinkedIn</string>
+    <string name="open_github">GeoStamp Camera on GitHub</string>
+    <string name="other_apps">Our other apps</string>
+    <string name="unpiece" translatable="false">Unpiece</string>
+    <string name="unpiece_about">A free browser extension for your computer. It keeps your private details out of ChatGPT, Claude and Gemini.</string>
+    <string name="unpiece_install">Get Unpiece</string>
+    <string name="open_unpiece_instagram">Unpiece on Instagram</string>
+    <string name="open_unpiece_linkedin">Unpiece on LinkedIn</string>
+    <string name="snowstag_linkedin" translatable="false">www.linkedin.com/company/snowstag</string>
+    <string name="github" translatable="false">github.com/ubaidzargar/geostamp-camera</string>
+    <string name="unpiece_site" translatable="false">unpiece.org</string>
+    <string name="unpiece_instagram" translatable="false">www.instagram.com/unpieceai</string>
+    <string name="unpiece_linkedin" translatable="false">www.linkedin.com/company/unpiece</string>
+    <string name="label_map">Map</string>
+    <string name="label_turn">Turn</string>
+    <string name="settings_short">Settings</string>
     <string name="saving">Saving…</string>
     <string name="mode_night">Night</string>
     <string name="mode_hdr">HDR</string>
@@ -32,35 +55,35 @@
     <string name="pro_iso">ISO</string>
     <string name="pro_speed">Speed</string>
     <string name="pro_focus">Focus</string>
-    <string name="pro_white">White</string>
+    <string name="pro_white">Colour</string>
     <string name="pro_auto">Auto</string>
-    <string name="open_last">Open last capture</string>
+    <string name="open_last">Open the last photo or video</string>
     <string name="mode_auto">Auto</string>
     <string name="mode_manual">Manual</string>
-    <string name="mode_hint">%1$s details. Tap to switch.</string>
-    <string name="refresh_map">Get map and address again</string>
-    <string name="refreshing">Getting map and address…</string>
-    <string name="refreshed">Map and address are up to date</string>
-    <string name="refresh_failed">Some details did not arrive. Check internet and location, then tap again.</string>
-    <string name="people_off">Number people is off</string>
-    <string name="people_on">Number people is on</string>
-    <string name="no_people">No faces found to number</string>
+    <string name="mode_hint">%1$s details are on. Tap to switch.</string>
+    <string name="refresh_map">Update the map and address</string>
+    <string name="refreshing">Updating the map and address…</string>
+    <string name="refreshed">The map and address are up to date</string>
+    <string name="refresh_failed">Some details could not be loaded. Check your internet connection and location, then tap Map again.</string>
+    <string name="people_off">Numbering people is off</string>
+    <string name="people_on">Numbering people is on</string>
+    <string name="no_people">No faces found</string>
     <plurals name="people"><item quantity="one">%d person numbered</item><item quantity="other">%d people numbered</item></plurals>
-    <string name="loading">Getting GPS and camera ready…</string>
-    <string name="turn">Turn screen: auto, landscape or portrait</string>
-    <string name="turn_auto">Auto: turns with the phone</string>
+    <string name="loading">Getting the camera and GPS ready…</string>
+    <string name="turn">Change screen rotation: auto, landscape or portrait</string>
+    <string name="turn_auto">Auto: rotates with the phone</string>
     <string name="turn_landscape">Landscape</string>
     <string name="turn_portrait">Portrait</string>
-    <string name="need_camera">Camera permission is needed. Tap here to open app settings.</string>
+    <string name="need_camera">Camera permission is needed. Tap here to open the app settings.</string>
     <string name="getting_location">Getting your location…</string>
-    <string name="no_location">No location found. Turn on location, allow it for this app, and try near a window.</string>
-    <string name="no_place">Place not found. Check the name and your internet.</string>
-    <string name="bad_value">Not saved. Please check what you typed.</string>
+    <string name="no_location">Location not found. Turn on location, allow it for this app, and try again near a window.</string>
+    <string name="no_place">Place not found. Check the name and your internet connection.</string>
+    <string name="bad_value">Not saved. Please check what you entered.</string>
     <string name="save_failed">Could not save: %1$s</string>
 
-    <string-array name="shape_labels"><item>4:3, whole picture</item><item>16:9, wide</item></string-array>
-    <string-array name="shape_values"><item>4:3</item><item>16:9</item></string-array>
-    <string-array name="map_labels"><item>Satellite with names</item><item>Street</item><item>Satellite</item><item>Terrain</item><item>No map</item></string-array>
+    <string-array name="shape_labels"><item>Full screen</item><item>16:9</item><item>4:3 (shows more of the scene)</item></string-array>
+    <string-array name="shape_values"><item>full</item><item>16:9</item><item>4:3</item></string-array>
+    <string-array name="map_labels"><item>Satellite with place names</item><item>Street</item><item>Satellite</item><item>Terrain</item><item>No map</item></string-array>
     <string-array name="map_values"><item>hybrid</item><item>street</item><item>satellite</item><item>terrain</item><item>none</item></string-array>
     <string-array name="style_labels"><item>Dark box</item><item>Light box</item><item>Text only</item></string-array>
     <string-array name="style_values"><item>dark</item><item>light</item><item>text</item></string-array>

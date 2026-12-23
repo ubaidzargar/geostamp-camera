@@ -4,28 +4,43 @@ An Android camera that writes the place, map, time and weather onto photos and v
 
 **Install:** download the APK from [Releases](../../releases) and open it on a phone with Android 6 or newer.
 
+**Already have it?** Install the new APK over the old one. It updates the same app and keeps your settings.
+
+## The camera screen
+
+![The camera screen upright, with every button explained](docs/upright.png)
+
+![The camera screen sideways, with every button explained](docs/sideways.png)
+
+## The modes
+
+![What each mode is for](docs/modes.png)
+
+These pictures show a simulated phone at a test location.
+
 ## What it does
 
-- Photos and videos with the stamp burned in, shown live in the preview
-- Modes: Night, HDR, Photo, Video, Pro, and Portrait where the phone maker offers it to other apps
-- Night takes up to six shots and HDR three (normal, dark, light) and makes one photo of them on the phone; somebody who moves does not leave a ghost. Where the phone maker's own Night or HDR is open to apps, that is used (can be switched off)
-- Clearer photos: lifts dark rooms and leaves windows alone, removes coloured specks (can be switched off)
-- Zoom buttons for what the lens can do, such as 0.6x, 1x, 2x, 5x, or two fingers
-- Tap to focus, hold to lock focus and light, brightness slider; Pro sets ISO, speed, focus and white by hand
-- Self-timer, flash on, off or automatic, grid lines, 4:3 or 16:9 photos, volume keys as shutter
-- Map picture: satellite with road and place names, plain satellite, street, terrain or none
-- Address, latitude and longitude (decimal or DMS), date and time with GMT offset
-- Weather, wind, humidity, pressure, altitude, GPS accuracy, compass direction
-- Label tag with the app logo on the stamp (change or hide it), country flag, your own note or hashtags, your own logo
-- Type any detail by hand under Settings, Manual details: latitude and longitude, place, address, date and time, altitude, weather, person name, contact number and extra lines. One switch turns them all on or off, and one tap fills the location fields from GPS or a place name
-- Auto or Manual with one tap on the camera screen, and a map button that fetches map and address again
-- Number people in group photos (switch it on in settings, then use the people button): 1, 2, 3 above each face, live in the preview and on the photo, back row first, also in low light (off by default; faces are found on the phone; a face that is turned away or covered can be missed)
-- Shutter sound when a photo is taken; quiet when the phone is on silent or vibrate, and while recording
-- Portrait and landscape: turns with the phone, or fixed with the turn button
-- Dark, light or text-only stamp, at the top or bottom
-- Everything on the stamp, typed details included, is also saved in the photo's EXIF and XMP data; a manual location becomes the photo's GPS position
-- Videos carry the GPS position in the file; the other details are only on the picture
-- Files go to `Pictures/GeoStamp` and `Movies/GeoStamp`
+- Takes photos and videos with the stamp on them, and shows the stamp live on the camera screen
+- Has five modes: Night, HDR, Photo, Video and Pro, plus Portrait on phones that offer it to other apps. Slide the strip, tap a mode, or swipe on the picture
+- In Night (up to six shots) and HDR (three shots), combines the shots into one photo on the phone. A ring around the shutter button shows how long to hold still. If your phone lets other apps use its own Night or HDR, the app uses that instead (you can turn this off)
+- Brightens dark photos and removes coloured specks (you can turn this off)
+- Saves exactly what you see: full screen, 16:9 or 4:3
+- Shows zoom buttons for your phone's lenses, such as 0.6x, 1x, 2x and 5x. You can also zoom with two fingers
+- Focuses where you tap. Hold to lock focus and brightness. In Pro, you set ISO, shutter speed, focus and colour yourself
+- Has a self-timer, grid lines and a flash (on, off or automatic). In Video the flash is a steady light; Night and HDR do not use it. The volume keys also take photos
+- Adds a map to the stamp: satellite with road and place names, plain satellite, street, terrain, or no map
+- Adds the address, latitude and longitude (decimal or DMS), date, time and GMT offset
+- Adds the weather, wind, humidity, pressure, altitude, GPS accuracy and compass direction
+- Adds a label with the app logo (you can change or hide it), the country flag, your own note or hashtags, and your own logo
+- Lets you enter any detail yourself under Settings > Manual details, including a person's name, a contact number and extra lines. One switch turns them all on or off, and one tap fills in the location from GPS or a place name
+- Switches between Auto and Manual with one tap on the camera screen. The Map button updates the map and address
+- Can number the people in group photos: 1, 2, 3 above each face, back row first. Turn this on in the settings. Faces are detected only on your phone, and a face that is turned away or covered can be missed
+- Plays a shutter sound, except while recording or when the phone is on silent or vibrate
+- Works in portrait and landscape. It rotates with the phone, or you can fix it with the Turn button
+- Offers a dark, light or text-only stamp, at the top or bottom
+- Saves everything on the stamp in the photo's EXIF and XMP data too, including details you entered. A location you entered becomes the photo's GPS position
+- Saves the GPS position in videos. The other details appear only in the picture
+- Saves files to `Pictures/GeoStamp` and `Movies/GeoStamp`
 
 ## What leaves the phone
 
