@@ -146,7 +146,7 @@ object Pictures {
     fun merge(shots: List<Mat>, hdr: Boolean): Mat {
         // At night the sharpest one leads: with a shaking hand that is often not the first.
         val lead = if (hdr) shots.first() else shots.maxBy(::sharpness)
-        val calm = small(lead)
+        val calm = smallRgb(lead)
         val used = mutableListOf<Mat>()
         val weights = mutableListOf<Mat>()
         for (shot in shots) {
@@ -242,24 +242,35 @@ object Pictures {
 
     /** How much each part of [shot] counts, as a small picture. */
     private fun weight(lead: Mat, shot: Mat, isLead: Boolean, hdr: Boolean): Mat {
-        val low = small(shot)
+        val low = smallRgb(shot)
         val mine = bytes(low)
         val its = bytes(lead)
         // What a point of a given brightness in the leading shot usually is in this one. Far off that: something moved.
-        val sums = FloatArray(256)
-        val counts = IntArray(256)
-        for (i in its.indices) { val v = its[i].toInt() and 255; sums[v] += (mine[i].toInt() and 255).toFloat(); counts[v]++ }
+        // Red, green and blue each count, or a moving thing of another colour but the same brightness slips through.
+        val far = FloatArray(its.size / 3)
+        for (colour in 0..2) {
+            val sums = FloatArray(256)
+            val counts = IntArray(256)
+            for (i in colour until its.size step 3) { val v = its[i].toInt() and 255; sums[v] += (mine[i].toInt() and 255).toFloat(); counts[v]++ }
+            for (i in colour until its.size step 3) {
+                val v = its[i].toInt() and 255
+                far[i / 3] = max(far[i / 3], abs((mine[i].toInt() and 255) - sums[v] / counts[v]))
+            }
+        }
+        val grey = Mat().also { Imgproc.cvtColor(low, it, Imgproc.COLOR_RGB2GRAY) }
+        val bright = bytes(grey)
+        grey.release()
         val off = Mat(low.size(), CvType.CV_32F)
-        off.put(0, 0, FloatArray(its.size) { val v = its[it].toInt() and 255; abs((mine[it].toInt() and 255) - sums[v] / counts[v]) })
+        off.put(0, 0, far)
         Imgproc.blur(off, off, Size(5.0, 5.0))
-        val same = FloatArray(its.size).also { off.get(0, 0, it) }
+        val same = FloatArray(far.size).also { off.get(0, 0, it) }
         val limit = if (hdr) 20 else 26
-        off.put(0, 0, FloatArray(its.size) { if (isLead) 1f else ((limit - same[it]) / 12f).coerceIn(0f, 1f) })
+        off.put(0, 0, FloatArray(far.size) { if (isLead) 1f else ((limit - same[it]) / 12f).coerceIn(0f, 1f) })
         val hole = if (hdr) 9.0 else 5.0
         Imgproc.erode(off, off, Mat.ones(Size(hole, hole), CvType.CV_8U))
-        val still = FloatArray(its.size).also { off.get(0, 0, it) }
-        off.put(0, 0, FloatArray(its.size) {
-            val good = if (hdr) exp(-((mine[it].toInt() and 255) / 255.0 - 0.5).pow(2) / 0.08).toFloat() + 1e-3f else 1f
+        val still = FloatArray(far.size).also { off.get(0, 0, it) }
+        off.put(0, 0, FloatArray(far.size) {
+            val good = if (hdr) exp(-((bright[it].toInt() and 255) / 255.0 - 0.5).pow(2) / 0.08).toFloat() + 1e-3f else 1f
             good * still[it]
         })
         Imgproc.GaussianBlur(off, off, Size(), if (hdr) 3.0 else 2.0)
@@ -269,15 +280,16 @@ object Pictures {
     }
 
     /** Grey and about 512 points long. */
-    private fun small(img: Mat): Mat {
+    private fun small(img: Mat) = smallRgb(img).also { if (it.channels() == 3) Imgproc.cvtColor(it, it, Imgproc.COLOR_RGB2GRAY) }
+
+    private fun smallRgb(img: Mat): Mat {
         val k = max(1, max(img.cols(), img.rows()) / 512)
         val out = Mat()
         Imgproc.resize(img, out, Size((img.cols() / k).toDouble(), (img.rows() / k).toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
-        if (out.channels() == 3) Imgproc.cvtColor(out, out, Imgproc.COLOR_RGB2GRAY)
         return out
     }
 
-    private fun bytes(m: Mat) = ByteArray(m.rows() * m.cols()).also { m.get(0, 0, it) }
+    private fun bytes(m: Mat) = ByteArray(m.rows() * m.cols() * m.channels()).also { m.get(0, 0, it) }
 
     private fun box(m: Mat) = Mat().also { Imgproc.blur(m, it, Size(33.0, 33.0)) }
 

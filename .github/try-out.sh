@@ -18,6 +18,7 @@ snap() { # name, seconds: take a photo and check that one more is there
   if [ "$after" -gt "$before" ]; then echo "ok $1"; else echo "NO PHOTO: $1"; bad=1; fi
 }
 bad=0
+adb shell settings put secure immersive_mode_confirmations confirmed # no "Viewing full screen" hint over the buttons
 adb logcat -c
 adb shell am start -W -n $app/app.geostamp.camera.MainActivity; sleep 20
 shot 01-start
@@ -27,7 +28,7 @@ adb shell input tap 540 900; sleep 1; shot 04-focus
 tap "Night"; shot 05-night; snap 06-night-photo 45
 tap "HDR"; snap 07-hdr-photo 45
 tap "Pro"; shot 08-pro
-tap "Video"; shot 09-video; tap "Start recording"; sleep 5; shot 10-recording; tap "Stop recording"; sleep 3
+tap "Video"; shot 09-video; tap "Start recording"; sleep 15; shot 10-recording; tap "Stop recording"; sleep 3
 adb shell ls /sdcard/Movies/GeoStamp | grep -q mp4 && echo "ok video" || { echo "NO VIDEO"; bad=1; }
 tap "Photo"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
