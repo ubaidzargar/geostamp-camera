@@ -41,7 +41,7 @@
             <include layout="@layout/finder" />
         </FrameLayout>
 
-        <HorizontalScrollView android:id="@+id/modes_scroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
+        <HorizontalScrollView android:id="@+id/modes_scroll" android:saveEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
             <LinearLayout android:id="@+id/modes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal" />
         </HorizontalScrollView>
 

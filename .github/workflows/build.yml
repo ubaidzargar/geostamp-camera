@@ -42,3 +42,26 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: screens }
+      - if: always()
+        run: |
+          sudo apt-get install -y -q imagemagick > /dev/null
+          montage screens/*.png -tile 6x -geometry 500x1000+6+6 screens.jpg
+          montage $(find screens/photos -name '*.jpg' | sort) -tile 4x -geometry 700x700+6+6 photos.jpg || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sheets, path: "*.jpg" }
+
+  # Puts both in a draft release. Somebody looks at it and publishes it by hand.
+  draft:
+    needs: [apk, try-out]
+    if: always() && needs.apk.result == 'success'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: v1.2.0-beta }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, pattern: "{apk,sheets}" }
+      - run: |
+          gh release view "$TAG" --json isDraft --jq .isDraft | grep -q false && { echo "$TAG is published already"; exit 0; }
+          gh release delete "$TAG" --yes || true
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "GeoStamp Camera 1.2.0 beta" --notes "SHA-256: $(cat *.sha256)" *.apk *.jpg

@@ -22,7 +22,7 @@ adb logcat -c
 adb shell am start -W -n $app/app.geostamp.camera.MainActivity; sleep 20
 shot 01-start
 snap 02-photo 8
-tap "2×"; shot 03-zoom
+tap "2×" || adb shell cat /sdcard/ui.xml | tr ">" "\n" | grep -oE 'text="[^"]+"' | tr "\n" " "; shot 03-zoom
 adb shell input tap 540 900; sleep 1; shot 04-focus
 tap "Night"; shot 05-night; snap 06-night-photo 45
 tap "HDR"; snap 07-hdr-photo 45
@@ -32,6 +32,8 @@ adb shell ls /sdcard/Movies/GeoStamp | grep -q mp4 && echo "ok video" || { echo 
 tap "Photo"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
 tap "Turn screen: auto, landscape or portrait"; sleep 5; shot 11-landscape; snap 12-landscape-photo 8
+tap "Night"; shot 13-landscape-night
+tap "Turn screen: auto, landscape or portrait"; sleep 5; shot 14-upright-again; snap 15-upright-photo 45
 adb shell pidof $app > /dev/null || { echo "APP NOT RUNNING"; bad=1; }
 adb logcat -d > screens/log.txt
 grep -E "FATAL EXCEPTION|E GeoStamp|W GeoStamp" -A12 screens/log.txt | head -120
