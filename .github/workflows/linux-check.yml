@@ -1,0 +1,43 @@
+# Builds a published version on Linux and checks that it is the same app as the published APK, as F-Droid does.
+name: Linux check
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: Version to check, default: 1.2.0 }
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { java: [17, 21] }
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "refs/tags/v${{ inputs.version }}" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ matrix.java }}" }
+      - name: Build without a signature
+        run: |
+          sed -i '/^ *signingConfig = /d' app/build.gradle.kts
+          ./gradlew --console=plain :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ours.apk
+      - run: curl -fsSLo published.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/GeoStamp-Camera-$VERSION.apk"
+      - name: List the files that differ
+        run: |
+          python3 - <<'P'
+          import zipfile
+          a, b = ({i.filename: i.CRC for i in zipfile.ZipFile(f).infolist()} for f in ("published.apk", "ours.apk"))
+          print(len(a), len(b), "files; different:", [n for n in sorted(a.keys() | b.keys()) if a.get(n) != b.get(n)])
+          P
+      - name: The published signature fits our build
+        run: |
+          export PATH="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1):$PATH"
+          pip install -q --break-system-packages apksigcopier
+          apksigcopier compare published.apk --unsigned ours.apk && echo SAME APP
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ours-java${{ matrix.java }}", path: ours.apk }
