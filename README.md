@@ -4,7 +4,7 @@ An Android camera that writes the place, map, time and weather onto photos and v
 
 **Install:** download the APK from [Releases](../../releases) and open it on a phone with Android 6 or newer.
 
-**Already have it?** Install the new APK over the old one. It updates the same app and keeps your settings.
+**Already have it?** If you installed it before 24 December 2026, uninstall it once first, because the app now has its own permanent signing key. This clears the app's settings, but your photos and videos stay on your phone. Later updates install over the old version and keep your settings.
 
 ## The camera screen
 
