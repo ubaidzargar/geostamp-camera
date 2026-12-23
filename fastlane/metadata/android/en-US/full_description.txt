@@ -1,0 +1,23 @@
+GeoStamp Camera writes the place, a map, the time and the weather onto your photos and videos while you take them. No ads, no tracking, no account.
+
+<b>On the stamp</b>
+<ul>
+<li>Address, latitude and longitude, date and time</li>
+<li>Map: satellite, street, terrain or none</li>
+<li>Weather, altitude, GPS accuracy and compass direction</li>
+<li>Your own note, logo, or details you enter yourself</li>
+</ul>
+
+<b>Camera</b>
+<ul>
+<li>Night, HDR, Photo, Video and Pro modes</li>
+<li>Zoom buttons, tap to focus, self-timer, grid lines and flash</li>
+<li>Photos in full screen, 16:9 or 4:3, saved exactly as you see them</li>
+<li>Portrait and landscape</li>
+</ul>
+
+<b>Number the people in a group photo</b>
+This is off when you install the app. Open Settings, scroll down to Group photos and turn on "Number the people". A People button then appears on the camera screen: green means on, white means off. Faces are detected only on your phone.
+
+<b>Privacy</b>
+Photos and videos never leave your phone. To fill in the stamp, the app sends your position to your phone's address service (Google on most phones), to OpenStreetMap or Esri for the map, and to Open-Meteo for the weather. You can turn off the map and the weather in Settings.

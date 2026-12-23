@@ -1,0 +1,7 @@
+- Night, HDR, Photo, Video and Pro modes that you can slide
+- Zoom buttons that are always on the screen
+- A bigger picture, and photos saved exactly as you see them
+- A ring shows how long to hold still in Night and HDR
+- Flip and People buttons with clear icons and words
+- Map types change faster
+- The weather now loads on Android 6

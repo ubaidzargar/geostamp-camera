@@ -31,6 +31,7 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    dependenciesInfo { includeInApk = false } // an encrypted block only Google can read; F-Droid refuses it
     packaging { jniLibs { useLegacyPackaging = true } } // compressed: a much smaller download
     if (signing.isNotEmpty()) signingConfigs.create("release") {
         storeFile = file(signing.getProperty("storeFile"))
