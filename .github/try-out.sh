@@ -32,9 +32,25 @@ tap "Video"; shot 09-video; tap "Start recording"; sleep 15; shot 10-recording; 
 adb shell ls /sdcard/Movies/GeoStamp | grep -q mp4 && echo "ok video" || { echo "NO VIDEO"; bad=1; }
 tap "Photo"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
-tap "Turn screen: auto, landscape or portrait"; sleep 5; shot 11-landscape; snap 12-landscape-photo 8
+sleep 6; shot 11-landscape; snap 12-landscape-photo 8
 tap "Night"; shot 13-landscape-night
-tap "Turn screen: auto, landscape or portrait"; sleep 5; shot 14-upright-again; snap 15-upright-photo 45
+adb shell settings put system user_rotation 0; sleep 6; shot 14-upright-again; snap 15-upright-photo 45
+# Turn the phone again and again: the live picture must come back every time.
+tap "Photo"
+for i in $(seq 1 12); do
+  adb logcat -c
+  adb shell settings put system user_rotation $((i % 2)); sleep 6
+  shot "turn-$i"
+  light=$(python3 -c "
+from PIL import Image, ImageStat
+p = Image.open('screens/turn-$i.png').convert('L'); w, h = p.size
+print(round(ImageStat.Stat(p.crop((int(w * .35), int(h * .25), int(w * .65), int(h * .45)))).mean[0]))")
+  echo "turn $i light $light"
+  if [ "$light" -lt 25 ]; then
+    bad=1; echo "BLACK PICTURE after turn $i"
+    adb logcat -d | grep -iE "CameraX|SurfaceProc|OverlayEff|DeferrableS|PreviewView|SurfaceViewImpl|TextureViewImpl|LifecycleCam|UseCase|Camera2Cam|GeoStamp|GlRender|OpenGl" | cut -c20-230 | head -90 | sed 's/^/LOG /'
+  fi
+done
 adb shell pidof $app > /dev/null || { echo "APP NOT RUNNING"; bad=1; }
 adb logcat -d > screens/log.txt
 grep -E "FATAL EXCEPTION|E GeoStamp|W GeoStamp" -A12 screens/log.txt | head -120
