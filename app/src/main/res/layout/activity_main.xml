@@ -15,6 +15,7 @@
             android:gravity="center_vertical">
 
             <ImageButton android:id="@+id/flash" style="@style/CameraButton" android:contentDescription="@string/flash_off" android:src="@drawable/ic_flash_off" />
+            <TextView android:id="@+id/timer" style="@style/TimerButton" />
 
             <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
 
@@ -25,7 +26,7 @@
                     android:layout_gravity="center"
                     android:background="@drawable/chip"
                     android:gravity="center"
-                    android:minWidth="96dp"
+                    android:minWidth="72dp"
                     android:minHeight="48dp"
                     android:paddingHorizontal="16dp"
                     android:textColor="#FFFFFF" />
@@ -37,20 +38,23 @@
         </LinearLayout>
 
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-
-            <androidx.camera.view.PreviewView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" />
-            <app.geostamp.camera.NumbersView android:id="@+id/numbers" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+            <include layout="@layout/finder" />
         </FrameLayout>
+
+        <HorizontalScrollView android:id="@+id/modes_scroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true" android:scrollbars="none">
+            <LinearLayout android:id="@+id/modes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:paddingVertical="12dp">
+            android:paddingTop="4dp"
+            android:paddingBottom="12dp">
 
             <ImageButton android:id="@+id/last" style="@style/CameraButton" android:contentDescription="@string/open_last" android:visibility="invisible" />
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-            <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:contentDescription="@string/to_video" android:src="@drawable/ic_video" />
+            <ImageButton android:id="@+id/mode" style="@style/CameraButton" android:contentDescription="@string/take_photo" android:src="@drawable/ic_photo" />
             <Button android:id="@+id/shutter" android:layout_width="72dp" android:layout_height="72dp" android:layout_marginHorizontal="16dp" android:background="@drawable/shutter" android:contentDescription="@string/take_photo" />
             <ImageButton android:id="@+id/flip" style="@style/CameraButton" android:contentDescription="@string/flip" android:src="@drawable/ic_flip" />
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />

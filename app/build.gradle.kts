@@ -17,8 +17,14 @@ android {
         applicationId = "app.geostamp.camera"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.2.0"
+        manifestPlaceholders["label"] = "@string/app_name"
+        if (project.hasProperty("beta")) { // ./gradlew -Pbeta: a test version that installs next to the normal app
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            manifestPlaceholders["label"] = "GeoStamp Beta"
+        }
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a") // real phones; x86 is only emulators and would double the APK
             if (project.hasProperty("emulator")) abiFilters += "x86_64" // ./gradlew -Pemulator, to test old Android versions
@@ -53,9 +59,11 @@ dependencies {
     implementation("androidx.camera:camera-video:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-effects:$camerax")
+    implementation("androidx.camera:camera-extensions:$camerax") // Night, HDR and Portrait of the phone maker
+    implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
-    implementation("org.opencv:opencv:4.12.0") // finds faces, on the phone
+    implementation("org.opencv:opencv:4.12.0") // finds faces and improves photos, on the phone
     testImplementation("junit:junit:4.13.2")
 }

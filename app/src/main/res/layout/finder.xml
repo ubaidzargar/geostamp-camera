@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture and what lies on it. Used upright and in landscape. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.camera.view.PreviewView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <app.geostamp.camera.NumbersView android:id="@+id/numbers" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+    <app.geostamp.camera.GuidesView android:id="@+id/guides" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:id="@+id/tools"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="8dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <LinearLayout android:id="@+id/zoom" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/panel" android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/light"
+            android:layout_width="280dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/panel"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp"
+            android:visibility="gone">
+
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" android:src="@drawable/ic_light" />
+            <SeekBar android:id="@+id/light_bar" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@string/brightness" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pro"
+            android:layout_width="320dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/panel"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout android:id="@+id/pro_items" android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" />
+            <SeekBar android:id="@+id/pro_bar" android:layout_width="match_parent" android:layout_height="40dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

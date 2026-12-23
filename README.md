@@ -7,6 +7,12 @@ An Android camera that writes the place, map, time and weather onto photos and v
 ## What it does
 
 - Photos and videos with the stamp burned in, shown live in the preview
+- Modes: Night, HDR, Photo, Video, Pro, and Portrait where the phone maker offers it to other apps
+- Night takes up to six shots and HDR three (normal, dark, light) and makes one photo of them on the phone; somebody who moves does not leave a ghost. Where the phone maker's own Night or HDR is open to apps, that is used (can be switched off)
+- Clearer photos: lifts dark rooms and leaves windows alone, removes coloured specks (can be switched off)
+- Zoom buttons for what the lens can do, such as 0.6x, 1x, 2x, 5x, or two fingers
+- Tap to focus, hold to lock focus and light, brightness slider; Pro sets ISO, speed, focus and white by hand
+- Self-timer, flash on, off or automatic, grid lines, 4:3 or 16:9 photos, volume keys as shutter
 - Map picture: satellite with road and place names, plain satellite, street, terrain or none
 - Address, latitude and longitude (decimal or DMS), date and time with GMT offset
 - Weather, wind, humidity, pressure, altitude, GPS accuracy, compass direction
@@ -53,4 +59,4 @@ The APK lands in `app/build/outputs/apk/release`. It is signed with your compute
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Faces are found with [OpenCV](https://opencv.org) (Apache 2.0) and the [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) model (MIT). Made by [Yasir Altaf Zargar](https://in.linkedin.com/in/yasirzargar), [Snow Stag](https://www.snowstag.com).
+MIT, see [LICENSE](LICENSE). Photos are improved and faces are found with [OpenCV](https://opencv.org) (Apache 2.0) and the [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) model (MIT). Made by [Yasir Altaf Zargar](https://in.linkedin.com/in/yasirzargar), [Snow Stag](https://www.snowstag.com).

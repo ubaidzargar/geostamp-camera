@@ -12,10 +12,13 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.PorterDuff
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
 import android.location.Location
 import android.media.AudioManager
 import android.media.MediaActionSound
@@ -33,20 +36,39 @@ import android.provider.Settings
 import android.text.format.DateUtils
 import android.util.Log
 import android.util.Size
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.effects.OverlayEffect
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoRecordEvent
@@ -56,7 +78,9 @@ import androidx.camera.view.PreviewView
 import androidx.camera.view.video.AudioConfig
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.preference.PreferenceManager
 import java.io.File
@@ -64,7 +88,21 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+import org.opencv.core.Mat
 
+/** What the strip under the picture offers. [vendor] is the phone maker's own version of it, when there is one. */
+enum class Mode(val label: Int, val vendor: Int? = null) {
+    NIGHT(R.string.mode_night, ExtensionMode.NIGHT),
+    HDR(R.string.mode_hdr, ExtensionMode.HDR),
+    PHOTO(R.string.mode_photo),
+    VIDEO(R.string.mode_video),
+    PORTRAIT(R.string.mode_portrait, ExtensionMode.BOKEH),
+    PRO(R.string.mode_pro),
+}
+
+@OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : AppCompatActivity() {
     private lateinit var source: StampSource
     private lateinit var camera: LifecycleCameraController
@@ -76,6 +114,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var last: ImageButton
     private lateinit var preview: PreviewView
     private lateinit var numbers: NumbersView
+    private lateinit var guides: GuidesView
+    private lateinit var lightBar: SeekBar
+    private lateinit var pro: ProPanel
 
     private val main = Handler(Looper.getMainLooper())
     private val overlayThread = HandlerThread("overlay").apply { start() }
@@ -85,8 +126,24 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile private var stamp: Stamp? = null
     private var recording: Recording? = null
-    private var videoMode = false
-    private var flashOn = false
+    private var shooting = Mode.PHOTO
+    private val videoMode get() = shooting == Mode.VIDEO
+    private var flashMode = ImageCapture.FLASH_MODE_OFF
+    private var timer = 0
+    private var countdown = 0
+    private var counting = false
+    /** A photo is being taken, from the press to the last shot of a series. */
+    private var busy = false
+
+    private var front = false
+    /** The separate wide lens, on phones that do not reach it by zooming out: its id and how wide it is. */
+    private var wideLens: Pair<String, Float>? = null
+    private var wide = false
+    private var extensions: ExtensionsManager? = null
+    private var usesVendor = false
+    /** What the camera is set up for now, to leave it alone when nothing changed. */
+    private var setUp: Any? = null
+    private var zoomSteps = emptyList<Float>()
     private var lastUri: Uri? = null
 
     private val askStart = registerForActivityResult(RequestMultiplePermissions()) {
@@ -115,8 +172,8 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             faceFinder.execute {
-                // The picture lies in the middle of the view, 3:4 like the photo.
-                val shape = if (picture.height > picture.width) 3 / 4f else 4 / 3f
+                // The picture lies in the middle of the view, in the shape of the photo.
+                val shape = if (picture.height > picture.width) 1 / this@MainActivity.shape else this@MainActivity.shape
                 val width = minOf(picture.width.toFloat(), picture.height * shape)
                 val left = (picture.width - width) / 2
                 val top = (picture.height - width / shape) / 2
@@ -153,23 +210,40 @@ class MainActivity : AppCompatActivity() {
 
         preview = findViewById(R.id.preview)
         numbers = findViewById(R.id.numbers)
+        guides = findViewById(R.id.guides)
+        lightBar = findViewById(R.id.light_bar)
+        pro = ProPanel(findViewById(R.id.pro_items), findViewById(R.id.pro_bar), ::applyPro)
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            // Landscape is low: give the picture the height of the system bars too. A swipe brings them back.
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER // the whole picture stays visible, stamp included
         camera = LifecycleCameraController(this)
-        camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE)
-        camera.imageCaptureMode = ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+        camera.isTapToFocusEnabled = false // ours also shows where, and can lock
         effect = stampEffect()
         camera.setEffects(setOf(effect))
         // Turning the phone starts this screen again: go on as it was.
         savedInstanceState?.run {
-            videoMode = getBoolean("video")
-            flashOn = getBoolean("flash")
-            if (getBoolean("front")) camera.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+            shooting = Mode.entries[getInt("mode")]
+            flashMode = getInt("flash")
+            timer = getInt("timer")
+            front = getBoolean("front")
+            wide = getBoolean("wide")
+            getString("wide_id")?.let { wideLens = it to getFloat("wide_ratio") }
             getString("last")?.let { showLast(Uri.parse(it)) }
         }
+        setUpCamera()
         camera.bindToLifecycle(this)
         preview.controller = camera
+        camera.zoomState.observe(this) { showZoom(it.minZoomRatio, it.maxZoomRatio, it.zoomRatio) }
+        camera.initializationFuture.addListener({ if (!isDestroyed) showControls() }, ContextCompat.getMainExecutor(this))
+        findLenses()
+        touchToFocus()
 
-        shutter.setOnClickListener { if (videoMode) toggleRecording() else takePhoto() }
+        shutter.setOnClickListener { press() }
         findViewById<View>(R.id.flip).setOnClickListener { flipCamera() }
         findViewById<View>(R.id.people).setOnClickListener {
             prefs.edit().putBoolean("numbers_shown", !numberPeople).apply()
@@ -181,12 +255,25 @@ class MainActivity : AppCompatActivity() {
             toast(TURNS[next].second)
             applyTurn()
         }
-        flash.setOnClickListener { flashOn = !flashOn; showControls() }
+        flash.setOnClickListener {
+            // Video has a lamp: on or off. Photos can also leave it to the camera.
+            flashMode = when (flashMode) {
+                ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_ON
+                ImageCapture.FLASH_MODE_ON -> if (videoMode) ImageCapture.FLASH_MODE_OFF else ImageCapture.FLASH_MODE_AUTO
+                else -> ImageCapture.FLASH_MODE_OFF
+            }
+            showControls()
+        }
+        findViewById<View>(R.id.timer).setOnClickListener {
+            timer = TIMERS[(TIMERS.indexOf(timer) + 1) % TIMERS.size]
+            showControls()
+        }
+        mode.setOnClickListener { takePhoto() }
         last.setOnClickListener { openLast() }
         findViewById<View>(R.id.settings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         status.setOnClickListener {
             if (!granted(CAMERA)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-            else if (recording == null) switchMode()
+            else if (recording == null && !busy) switchMode()
         }
         findViewById<View>(R.id.refresh).setOnClickListener {
             toast(R.string.refreshing)
@@ -202,9 +289,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        state.putBoolean("video", videoMode)
-        state.putBoolean("flash", flashOn)
-        state.putBoolean("front", camera.cameraSelector == CameraSelector.DEFAULT_FRONT_CAMERA)
+        state.putInt("mode", shooting.ordinal)
+        state.putInt("flash", flashMode)
+        state.putInt("timer", timer)
+        state.putBoolean("front", front)
+        state.putBoolean("wide", wide)
+        wideLens?.let { (id, ratio) -> state.putString("wide_id", id); state.putFloat("wide_ratio", ratio) }
         state.putString("last", lastUri?.toString())
     }
 
@@ -214,6 +304,7 @@ class MainActivity : AppCompatActivity() {
         main.post(tick)
         watching = true
         main.post(watchFaces)
+        setUpCamera() // settings may have changed
         showControls()
         showPermissionState()
     }
@@ -221,6 +312,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         recording?.stop()
+        stopCountdown()
         source.stop()
         main.removeCallbacks(tick)
         watching = false
@@ -235,7 +327,7 @@ class MainActivity : AppCompatActivity() {
         source.close()
         faceFinder.shutdown()
         sound.release()
-        saver.shutdown() // lets a photo that is still being saved finish
+        if (!busy) saver.shutdown() // a photo that is still being made closes it afterwards
     }
 
     /** Covers the black start of the camera; goes away once the picture is live, or after a few seconds whatever happens. */
@@ -287,33 +379,252 @@ class MainActivity : AppCompatActivity() {
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private fun showControls() {
-        val busy = recording != null
+        val filming = recording != null
+        val free = !filming && !busy
         findViewById<View>(R.id.people).apply {
             isActivated = numberPeople
             contentDescription = getString(if (numberPeople) R.string.people_on else R.string.people_off)
             visibility = if (videoMode || !peopleFeature) View.INVISIBLE else View.VISIBLE // numbers are for photos only
         }
         shutter.isActivated = videoMode
-        shutter.contentDescription = getString(if (busy) R.string.stop_recording else if (videoMode) R.string.start_recording else R.string.take_photo)
-        // While recording this button takes a photo instead of leaving video mode.
-        mode.setImageResource(if (videoMode) R.drawable.ic_photo else R.drawable.ic_video)
-        mode.contentDescription = getString(if (busy) R.string.take_photo else if (videoMode) R.string.to_photo else R.string.to_video)
-        mode.setOnClickListener { if (recording != null) takePhoto() else { videoMode = !videoMode; showControls() } }
-        findViewById<View>(R.id.flip).isEnabled = !busy
-        findViewById<View>(R.id.turn).isEnabled = !busy
-        findViewById<View>(R.id.settings).isEnabled = !busy
-        flash.setImageResource(if (flashOn) R.drawable.ic_flash_on else R.drawable.ic_flash_off)
-        flash.contentDescription = getString(if (flashOn) R.string.flash_on else R.string.flash_off)
-        camera.imageCaptureFlashMode = if (flashOn && !videoMode) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
-        camera.enableTorch(flashOn && videoMode)
+        shutter.contentDescription = getString(if (filming) R.string.stop_recording else if (videoMode) R.string.start_recording else R.string.take_photo)
+        mode.visibility = if (filming) View.VISIBLE else View.INVISIBLE // takes a photo while filming
+        listOf(R.id.flip, R.id.turn, R.id.settings).forEach { findViewById<View>(it).isEnabled = free }
+
+        // A series of shots cannot use the flash.
+        val flashWorks = videoMode || !takesSeries
+        val flashNow = if (flashWorks) flashMode else ImageCapture.FLASH_MODE_OFF
+        flash.isEnabled = flashWorks
+        flash.alpha = if (flashWorks) 1f else 0.4f
+        flash.setImageResource(when (flashNow) {
+            ImageCapture.FLASH_MODE_ON -> R.drawable.ic_flash_on
+            ImageCapture.FLASH_MODE_AUTO -> if (videoMode) R.drawable.ic_flash_off else R.drawable.ic_flash_auto
+            else -> R.drawable.ic_flash_off
+        })
+        flash.contentDescription = getString(when (flashNow) {
+            ImageCapture.FLASH_MODE_ON -> R.string.flash_on
+            ImageCapture.FLASH_MODE_AUTO -> if (videoMode) R.string.flash_off else R.string.flash_auto
+            else -> R.string.flash_off
+        })
+        camera.imageCaptureFlashMode = if (videoMode) ImageCapture.FLASH_MODE_OFF else flashNow
+        camera.enableTorch(flashMode == ImageCapture.FLASH_MODE_ON && videoMode)
+
+        findViewById<TextView>(R.id.timer).apply {
+            visibility = if (videoMode) View.INVISIBLE else View.VISIBLE
+            text = if (timer == 0) "" else getString(R.string.seconds, timer)
+            contentDescription = if (timer == 0) getString(R.string.timer_off) else getString(R.string.timer_on, timer)
+            setCompoundDrawablesWithIntrinsicBounds(0, if (timer == 0) R.drawable.ic_timer else 0, 0, 0)
+            setPadding(0, if (timer == 0) (12 * resources.displayMetrics.density).toInt() else 0, 0, 0)
+        }
+        guides.grid = !videoMode && prefs.getBoolean("grid", false)
+        guides.shape = shape
+        // Keep the buttons off the stamp.
+        findViewById<View>(R.id.tools).apply {
+            val edge = if (prefs.getString("position", "bottom") == "top") Gravity.BOTTOM else Gravity.TOP
+            layoutParams = (layoutParams as FrameLayout.LayoutParams).also { it.gravity = edge or Gravity.CENTER_HORIZONTAL; it.bottomMargin = it.topMargin }
+        }
+        val lens = camera.cameraInfo
+        findViewById<View>(R.id.pro).visibility = if (shooting == Mode.PRO && lens != null) View.VISIBLE else View.GONE
+        if (shooting == Mode.PRO && lens != null) pro.fill(lens)
+        showModes(free)
+    }
+
+    /** The strip with the modes this camera can do. */
+    private fun showModes(free: Boolean) {
+        val strip = findViewById<LinearLayout>(R.id.modes)
+        strip.removeAllViews()
+        for (m in Mode.entries) {
+            if (m == Mode.PORTRAIT && !hasVendor(m)) continue // only the phone maker's own can do this
+            strip.addView(chip(getString(m.label), m == shooting, 14f) { if (recording == null && !busy && m != shooting) { shooting = m; setUpCamera(); showControls() } }.apply { isEnabled = free })
+        }
+    }
+
+    private fun chip(words: String, chosen: Boolean, size: Float, click: () -> Unit) = TextView(this).apply {
+        val dp = resources.displayMetrics.density
+        text = words
+        textSize = size
+        gravity = Gravity.CENTER
+        isSelected = chosen
+        minWidth = (44 * dp).toInt()
+        minHeight = (40 * dp).toInt()
+        setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), 0)
+        setTextColor(if (chosen) 0xFF2BE0AE.toInt() else 0xFFFFFFFF.toInt())
+        if (chosen) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setOnClickListener { click() }
     }
 
     private fun flipCamera() {
-        val other = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        if (camera.initializationFuture.isDone && camera.hasCamera(other)) {
-            camera.cameraSelector = other
+        if (busy || !camera.initializationFuture.isDone) return
+        if (!camera.hasCamera(if (front) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA)) return
+        front = !front
+        wide = false
+        if (shooting == Mode.PORTRAIT && !hasVendor(shooting)) shooting = Mode.PHOTO
+        setUpCamera()
+        showControls()
+    }
+
+    /** Long side by short side. */
+    private val shape get() = if (!videoMode && prefs.getString("shape", "4:3") == "16:9") 16 / 9f else 4 / 3f
+
+    private fun plainSelector(): CameraSelector {
+        val lens = wideLens?.first
+        return when {
+            front -> CameraSelector.DEFAULT_FRONT_CAMERA
+            wide && lens != null -> CameraSelector.Builder().requireLensFacing(CameraSelector.LENS_FACING_BACK)
+                .addCameraFilter { all -> all.filter { Camera2CameraInfo.from(it).cameraId == lens } }.build()
+            else -> CameraSelector.DEFAULT_BACK_CAMERA
+        }
+    }
+
+    private fun hasVendor(m: Mode): Boolean {
+        if (m.vendor == null || (m != Mode.PORTRAIT && !prefs.getBoolean("vendor", true))) return false
+        return runCatching { extensions?.isExtensionAvailable(plainSelector(), m.vendor) }.getOrNull() == true
+    }
+
+    /** Night and HDR of our own: several shots that become one photo. */
+    private val takesSeries get() = (shooting == Mode.NIGHT || shooting == Mode.HDR) && !usesVendor
+
+    /** Tells the camera what the chosen mode needs. Photos leave the video stream off: with it many phones give only small photos. */
+    private fun setUpCamera() {
+        val vendor = hasVendor(shooting)
+        val wanted = listOf(shooting, front, wide, shape, vendor)
+        if (wanted == setUp) return
+        setUp = wanted
+        usesVendor = vendor
+        guides.hideFocus()
+        findViewById<View>(R.id.light).visibility = View.GONE
+        pro.reset()
+        val plain = plainSelector()
+        try {
+            if (videoMode) camera.cameraSelector = plain // away from the phone maker's version first, that one cannot film
+            camera.setEnabledUseCases(if (videoMode) CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE else CameraController.IMAGE_CAPTURE)
+            camera.imageCaptureMode = if (takesSeries) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+            val wideShape = shape > 1.5f
+            val ratio = if (wideShape) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+            camera.imageCaptureResolutionSelector = ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY).build()
+            // A preview that is too big would take room from the photo.
+            val screen = if (wideShape) Size(1920, 1080) else Size(1440, 1080)
+            camera.previewResolutionSelector = if (videoMode) null else ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+                .setResolutionStrategy(ResolutionStrategy(screen, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()
+            if (!videoMode) camera.cameraSelector = if (vendor) extensions!!.getExtensionEnabledCameraSelector(plain, shooting.vendor!!) else plain
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Could not set up $wanted", e)
+            usesVendor = false
+            if (shooting == Mode.PORTRAIT) shooting = Mode.PHOTO
+            runCatching { camera.cameraSelector = plain }.onFailure(::showError)
+        }
+    }
+
+    /** Asks the phone for a separate wide lens and for the maker's own Night, HDR and Portrait. */
+    private fun findLenses() {
+        val provider = ProcessCameraProvider.getInstance(this)
+        provider.addListener({
+            val cameras = runCatching { provider.get() }.onFailure { Log.w(TAG, "No camera list", it) }.getOrNull()
+            if (cameras == null || isDestroyed) return@addListener
+            wideLens = cameras.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK && it.intrinsicZoomRatio < 0.95f }
+                .minByOrNull { it.intrinsicZoomRatio }?.let { Camera2CameraInfo.from(it).cameraId to it.intrinsicZoomRatio }
+            val found = ExtensionsManager.getInstanceAsync(this, cameras)
+            found.addListener({
+                extensions = runCatching { found.get() }.onFailure { Log.i(TAG, "No extensions", it) }.getOrNull()
+                if (!isDestroyed && recording == null && !busy) { setUpCamera(); showControls() }
+            }, ContextCompat.getMainExecutor(this))
+            camera.zoomState.value?.let { showZoom(it.minZoomRatio, it.maxZoomRatio, it.zoomRatio) }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun showZoom(min: Float, max: Float, ratio: Float) {
+        val lens = if (front) null else wideLens?.second
+        // Through the wide lens 1x means less; count from the main lens.
+        val seen = if (wide && lens != null) ratio * lens else ratio
+        zoomSteps = Zoom.steps(min, max, lens)
+        val chosen = Zoom.current(zoomSteps, seen)
+        val row = findViewById<LinearLayout>(R.id.zoom)
+        row.visibility = if (zoomSteps.size > 1) View.VISIBLE else View.GONE
+        row.removeAllViews()
+        zoomSteps.forEachIndexed { i, step -> row.addView(chip(Zoom.label(if (i == chosen) seen else step), i == chosen, 13f) { zoomTo(step) }) }
+    }
+
+    private fun zoomTo(ratio: Float) {
+        if (busy) return
+        val state = camera.zoomState.value ?: return
+        val toWide = !front && wideLens != null && state.minZoomRatio >= 0.95f && ratio < 0.95f
+        if (toWide != wide) {
+            if (recording != null) return // another lens would cut the video
+            wide = toWide
+            setUpCamera()
             showControls()
         }
+        if (!toWide) camera.setZoomRatio(ratio.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+    }
+
+    /** Tap: focus and measure light there. Hold: the same, and keep it. Two fingers: zoom, done by CameraX. */
+    private fun touchToFocus() {
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean { focusOn(e.x, e.y, false); return true }
+            override fun onLongPress(e: MotionEvent) = focusOn(e.x, e.y, true)
+        })
+        @SuppressLint("ClickableViewAccessibility") // the view still gets every touch
+        preview.setOnTouchListener { view, event ->
+            taps.onTouchEvent(event)
+            view.onTouchEvent(event)
+            true
+        }
+        lightBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, byUser: Boolean) {
+                val range = camera.cameraInfo?.exposureState?.exposureCompensationRange ?: return
+                if (byUser && !busy) camera.cameraControl?.setExposureCompensationIndex((range.lower + value).coerceIn(range.lower, range.upper))
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) = main.removeCallbacks(hideLight)
+            override fun onStopTrackingTouch(bar: SeekBar) { main.postDelayed(hideLight, 4_000) }
+        })
+    }
+
+    private val hideLight = Runnable { findViewById<View>(R.id.light).visibility = View.GONE }
+
+    private fun focusOn(x: Float, y: Float, lock: Boolean) {
+        val control = camera.cameraControl ?: return
+        if (busy || (!videoMode && !guides.picture().contains(x, y))) return // a video can have another shape
+        val action = FocusMeteringAction.Builder(preview.meteringPointFactory.createPoint(x, y))
+            .apply { if (lock) disableAutoCancel() else setAutoCancelDuration(5, TimeUnit.SECONDS) }.build()
+        guides.focusing(x, y)
+        // Also when the lens cannot focus: the light is measured there all the same.
+        control.startFocusAndMetering(action).addListener({ if (!isDestroyed) guides.focused(lock) }, ContextCompat.getMainExecutor(this))
+        if (lock) toast(R.string.focus_locked)
+
+        val exposure = camera.cameraInfo?.exposureState ?: return
+        if (shooting == Mode.PRO || !exposure.isExposureCompensationSupported) return
+        val range = exposure.exposureCompensationRange
+        lightBar.max = range.upper - range.lower
+        lightBar.progress = exposure.exposureCompensationIndex - range.lower
+        findViewById<View>(R.id.light).visibility = View.VISIBLE
+        main.removeCallbacks(hideLight)
+        main.postDelayed(hideLight, 4_000)
+    }
+
+    /** Hands the values from the Pro panel to the camera; what is on Auto stays with the camera. */
+    private fun applyPro(values: ProPanel.Values?) {
+        val control = camera.cameraControl ?: return
+        val info = camera.cameraInfo ?: return
+        val options = CaptureRequestOptions.Builder()
+        if (values != null) {
+            if (values.iso != null || values.time != null) {
+                // The camera can only do both by itself or neither, so the other one gets a sensible value.
+                val isos = Camera2CameraInfo.from(info).getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                val times = Camera2CameraInfo.from(info).getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+                if (isos != null && times != null) {
+                    options.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+                    options.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, isos.clamp(values.iso ?: 400))
+                    options.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, times.clamp(values.time ?: 16_666_667L))
+                }
+            }
+            if (values.focus != null) {
+                options.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                options.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, values.focus)
+            }
+            if (values.white != null) options.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, values.white)
+        }
+        Camera2CameraControl.from(control).setCaptureRequestOptions(options.build())
     }
 
     /** Burns the stamp into the live preview and the recorded video. Photos are stamped at full size in [stampAndSave]. */
@@ -331,41 +642,179 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The shutter button, or a volume key. */
+    private fun press() {
+        when {
+            videoMode -> toggleRecording()
+            counting -> stopCountdown()
+            busy -> Unit
+            timer > 0 -> { countdown = timer; counting = true; count.run() }
+            else -> takePhoto()
+        }
+    }
+
+    private val count = object : Runnable {
+        override fun run() {
+            guides.message = if (countdown > 0) "$countdown" else ""
+            if (countdown-- > 0) main.postDelayed(this, 1000) else { stopCountdown(); takePhoto() }
+        }
+    }
+
+    private fun stopCountdown() {
+        main.removeCallbacks(count)
+        countdown = 0
+        counting = false
+        if (!busy) guides.message = ""
+    }
+
+    override fun onKeyDown(key: Int, event: KeyEvent): Boolean {
+        if (key != KeyEvent.KEYCODE_VOLUME_DOWN && key != KeyEvent.KEYCODE_VOLUME_UP) return super.onKeyDown(key, event)
+        if (event.repeatCount == 0) press()
+        return true
+    }
+
     private fun takePhoto() {
-        if (!granted(CAMERA)) return
+        if (!granted(CAMERA) || busy) return
         val photoStamp = source.current()
         val location = source.position()
         val numberPeople = numberPeople
         // The photo is turned like the screen, also when the phone lies flat or the screen is held in landscape.
         val upright = camera.cameraInfo?.getSensorRotationDegrees(ViewCompat.getDisplay(preview)?.rotation ?: Surface.ROTATION_0)
-        shutter.isEnabled = recording != null
         // Quiet on a silenced phone, and while filming, where the click would be in the video.
         val click = recording == null && getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL
+        val look = when {
+            shooting == Mode.PRO || usesVendor || !prefs.getBoolean("improve", true) -> null // the user, or the phone maker, did it already
+            else -> Pictures.PLAIN
+        }
+        val shot = Shot(photoStamp, location, numberPeople, upright, click)
+        if (takesSeries && recording == null) return takeSeries(shot, shooting == Mode.HDR)
+        if (recording == null) setBusy(true)
         camera.takePicture(saver, object : ImageCapture.OnImageCapturedCallback() {
-            override fun onCaptureStarted() {
-                main.post { if (click && !isDestroyed) sound.play(MediaActionSound.SHUTTER_CLICK) }
-            }
+            override fun onCaptureStarted() = clickOnce(shot)
 
             override fun onCaptureSuccess(image: ImageProxy) {
-                val result = runCatching { image.use { stampAndSave(it, upright ?: it.imageInfo.rotationDegrees, photoStamp, location, numberPeople) } }
-                main.post {
-                    shutter.isEnabled = true
-                    result.onSuccess(::showLast).onFailure(::showError)
-                }
+                val result = runCatching { image.use { stampAndSave(develop(it, shot, look), shot) } }
+                main.post { setBusy(false); result.onSuccess(::showLast).onFailure(::showError) }
             }
 
             override fun onError(e: ImageCaptureException) {
-                main.post { shutter.isEnabled = true; showError(e) }
+                main.post { setBusy(false); showError(e) }
             }
         })
     }
 
-    private fun stampAndSave(image: ImageProxy, rotation: Int, stamp: Stamp, location: Location?, numberPeople: Boolean): Uri {
-        val raw = image.toBitmap()
-        val crop = image.cropRect
-        val turn = Matrix().apply { postRotate(rotation.toFloat()) }
-        var photo = Bitmap.createBitmap(raw, crop.left, crop.top, crop.width(), crop.height(), turn, true)
-        if (!photo.isMutable) photo = photo.copy(Bitmap.Config.ARGB_8888, true)
+    /** What belongs to one press of the shutter. */
+    private class Shot(val stamp: Stamp, val location: Location?, val numberPeople: Boolean, val rotation: Int?, var click: Boolean)
+
+    private fun clickOnce(shot: Shot) {
+        main.post {
+            if (shot.click && !isDestroyed) sound.play(MediaActionSound.SHUTTER_CLICK)
+            shot.click = false
+        }
+    }
+
+    private fun setBusy(now: Boolean) {
+        busy = now
+        if (isDestroyed) {
+            if (!now) saver.shutdown()
+            return
+        }
+        shutter.isEnabled = !now
+        guides.message = ""
+        showControls()
+    }
+
+    /** Several shots in a row, made into one photo: equal ones for Night; normal, darker and lighter ones for HDR. */
+    private fun takeSeries(shot: Shot, hdr: Boolean) {
+        val control = camera.cameraControl ?: return
+        val exposure = camera.cameraInfo?.exposureState ?: return
+        val normal = exposure.exposureCompensationIndex
+        val range = exposure.exposureCompensationRange
+        val step = exposure.exposureCompensationStep.toFloat()
+        val plan = if (hdr && exposure.isExposureCompensationSupported && step > 0) {
+            val two = (2 / step).roundToInt()
+            listOf(normal, range.clamp(normal - two), range.clamp(normal + two)).distinct()
+        } else List(if (Runtime.getRuntime().maxMemory() < 400L shl 20) 4 else 6) { normal }
+        val shots = mutableListOf<Mat>()
+        var turn = 0
+
+        setBusy(true)
+        guides.message = getString(R.string.hold_still)
+        // Turning the phone would restart the screen in the middle of it.
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+
+        fun finish(error: Throwable?) {
+            if (hdr) runCatching { control.setExposureCompensationIndex(normal) }
+            if (shots.isEmpty()) {
+                applyTurn()
+                setBusy(false)
+                return showError(error ?: Exception("no picture"))
+            }
+            if (!isDestroyed) guides.message = getString(R.string.saving)
+            saver.execute {
+                val result = runCatching {
+                    val rgb = if (shots.size == 1) shots.single() else Pictures.merge(shots, hdr)
+                    Pictures.finish(rgb, if (hdr) Pictures.HDR else Pictures.NIGHT)
+                    val flat = Pictures.toBitmap(rgb)
+                    rgb.release()
+                    stampAndSave(turned(flat, android.graphics.Rect(0, 0, flat.width, flat.height), turn), shot)
+                }
+                main.post {
+                    if (!isDestroyed) applyTurn()
+                    setBusy(false)
+                    result.onSuccess(::showLast).onFailure(::showError)
+                }
+            }
+        }
+
+        fun next(i: Int) {
+            if (i == plan.size) return finish(null)
+            val shoot = Runnable {
+                runCatching {
+                    camera.takePicture(saver, object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureStarted() = clickOnce(shot)
+
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            val added = runCatching {
+                                image.use {
+                                    turn = shot.rotation ?: it.imageInfo.rotationDegrees
+                                    val raw = it.toBitmap()
+                                    shots += Pictures.toMat(raw, it.cropRect)
+                                    raw.recycle()
+                                }
+                            }
+                            main.post { if (added.isSuccess) next(i + 1) else finish(added.exceptionOrNull()) }
+                        }
+
+                        // With what there is so far, a photo can still be made.
+                        override fun onError(e: ImageCaptureException) { main.post { finish(e) } }
+                    })
+                }.onFailure(::finish)
+            }
+            // The answer comes when the camera has got used to the new brightness.
+            if (hdr && plan.size > 1) control.setExposureCompensationIndex(plan[i]).addListener(shoot, ContextCompat.getMainExecutor(this))
+            else shoot.run()
+        }
+        next(0)
+    }
+
+    private fun turned(raw: Bitmap, crop: android.graphics.Rect, rotation: Int): Bitmap {
+        val photo = Bitmap.createBitmap(raw, crop.left, crop.top, crop.width(), crop.height(), Matrix().apply { postRotate(rotation.toFloat()) }, true)
+        return if (photo.isMutable) photo else photo.copy(Bitmap.Config.ARGB_8888, true)
+    }
+
+    /** The upright photo out of a single shot, made better when [look] asks for it. */
+    private fun develop(image: ImageProxy, shot: Shot, look: Pictures.Look?): Bitmap {
+        val photo = turned(image.toBitmap(), image.cropRect, shot.rotation ?: image.imageInfo.rotationDegrees)
+        // The plain photo is better than none.
+        if (look != null) runCatching { Pictures.finish(photo, look) }.onFailure { Log.e(TAG, "Could not improve the photo", it) }
+        return photo
+    }
+
+    private fun stampAndSave(photo: Bitmap, shot: Shot): Uri {
+        val stamp = shot.stamp
+        val location = shot.location
+        val numberPeople = shot.numberPeople
         val canvas = Canvas(photo)
         // Look before the stamp is on; people under the stamp get no number.
         val everybody = if (!numberPeople) emptyList() else {
@@ -384,7 +833,7 @@ class MainActivity : AppCompatActivity() {
         val values = media("IMG", "image/jpeg", Environment.DIRECTORY_PICTURES).apply { if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.IS_PENDING, 1) }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("storage not available")
         try {
-            contentResolver.openOutputStream(uri)!!.use { check(photo.compress(Bitmap.CompressFormat.JPEG, 95, it)) { "storage full" } }
+            contentResolver.openOutputStream(uri)!!.use { check(photo.compress(Bitmap.CompressFormat.JPEG, 97, it)) { "storage full" } }
             contentResolver.openFileDescriptor(uri, "rw")!!.use { file ->
                 ExifInterface(file.fileDescriptor).apply {
                     val taken = stamp.time.format(DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", Locale.US))
@@ -492,6 +941,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val TAG = "GeoStamp"
+        val TIMERS = listOf(0, 3, 10)
         val TURNS = listOf(
             ActivityInfo.SCREEN_ORIENTATION_SENSOR to R.string.turn_auto,
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE to R.string.turn_landscape,
