@@ -74,8 +74,8 @@
     <string name="loading">Getting the camera and GPS ready…</string>
     <string name="turn">Change screen rotation: auto, landscape or portrait</string>
     <string name="turn_auto">Auto: rotates with the phone</string>
-    <string name="turn_landscape">Landscape</string>
-    <string name="turn_portrait">Portrait</string>
+    <string name="turn_landscape">Landscape while the phone lies flat</string>
+    <string name="turn_portrait">Portrait while the phone lies flat</string>
     <string name="need_camera">Camera permission is needed. Tap here to open the app settings.</string>
     <string name="getting_location">Getting your location…</string>
     <string name="no_location">Location not found. Turn on location, allow it for this app, and try again near a window.</string>

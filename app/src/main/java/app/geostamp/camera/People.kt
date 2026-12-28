@@ -88,6 +88,11 @@ object People {
         return rows.flatMap { row -> row.sortedBy { it.x } }
     }
 
+    /** How many [faces] a box would cover, at least in part. A face reaches about this far around the point between the eyes. */
+    fun covered(faces: List<Face>, left: Float, top: Float, right: Float, bottom: Float) = faces.count {
+        it.x + it.eyes * 1.1f > left && it.x - it.eyes * 1.1f < right && it.y + it.eyes * 1.8f > top && it.y - it.eyes * 1.2f < bottom
+    }
+
     /** Steadies the live numbers: a face shows once seen twice, and stays through two missed or blurred pictures while panning. */
     class Tracker {
         private class Track(var face: Face, var seen: Int = 1, var missed: Int = 0)

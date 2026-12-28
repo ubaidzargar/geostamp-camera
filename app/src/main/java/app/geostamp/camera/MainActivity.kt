@@ -22,6 +22,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.PorterDuff
+import android.graphics.RectF
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.location.Location
@@ -45,6 +46,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
@@ -151,6 +153,26 @@ class MainActivity : AppCompatActivity() {
     private var filling: ObjectAnimator? = null
     private var waitStart = 0L
 
+    /** How the phone is held, as a [Surface] rotation; null while it lies flat. */
+    private var held: Int? = null
+    private val settle = object : Runnable {
+        override fun run() {
+            // Turning restarts the screen, which would end these.
+            if (recording != null || busy || counting) { main.postDelayed(this, 500); return }
+            lying = held == null
+            applyTurn()
+        }
+    }
+    private val holding by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                held = if (degrees == ORIENTATION_UNKNOWN) null else Pictures.held(degrees)
+                main.removeCallbacks(settle)
+                if (lying != (held == null)) main.postDelayed(settle, 500)
+            }
+        }
+    }
+
     private var front = false
     /** The separate wide lens, on phones that do not reach it by zooming out: its id and how wide it is. */
     private var wideLens: Pair<String, Float>? = null
@@ -172,18 +194,39 @@ class MainActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             source.keepFresh()
-            stamp = source.current()
+            stamp = currentStamp()
             main.postDelayed(this, 1000 - System.currentTimeMillis() % 1000)
         }
     }
 
-    /** Looks for faces in what the preview shows, a few times a second, while numbering is on. */
+    /** The stamp is at the other end than chosen in the settings, to keep faces free. */
+    private var moved = false
+    /** How often in a row the live faces asked for the stamp to change ends. */
+    private var asked = 0
+    private fun currentStamp() = source.current().let { it.copy(top = it.top != moved) }
+
+    /** [faces] and the box in parts of the same picture; [height] is how high that picture is. */
+    private fun keepFacesFree(faces: List<People.Face>, box: RectF, height: Float) {
+        val here = People.covered(faces, box.left, box.top, box.right, box.bottom)
+        val there = People.covered(faces, box.left, height - box.bottom, box.right, height - box.top)
+        val move = here > there
+        // Away from a face soon, back to the chosen end only after a while: the stamp should not jump about.
+        asked = if (move || (moved && there == 0)) asked + 1 else 0
+        if (asked < if (move) 2 else 6) return
+        asked = 0
+        moved = !moved
+        stamp = currentStamp()
+    }
+
+    /** Looks for faces in what the preview shows: a few times a second while numbering is on, else now and then for the place of the stamp. */
     private val watchFaces = object : Runnable {
         override fun run() {
-            val picture = if (numberPeople && !videoMode) preview.bitmap else null
+            val picture = if (!videoMode) preview.bitmap else null
             if (picture == null) {
                 tracker = People.Tracker()
                 numbers.faces = emptyList()
+                moved = false // a film keeps its stamp in one place
+                asked = 0
                 main.postDelayed(this, 500)
                 return
             }
@@ -195,11 +238,16 @@ class MainActivity : AppCompatActivity() {
                 val left = (picture.width - width) / 2
                 val top = (picture.height - width / shape) / 2
                 val faces = runCatching { People.find(this@MainActivity, picture, People.LIVE) }.onFailure { Log.w(TAG, "Face search failed", it) }.getOrDefault(emptyList())
-                    .filterNot { liveStamp.area.contains((it.x - left) / width, (it.y - top) / (width / shape)) }
+                    .map { it.copy(x = it.x - left, y = it.y - top) }
+                val height = width / shape
+                val area = liveStamp.area
+                val box = RectF(area.left * width, area.top * height, area.right * width, area.bottom * height)
+                val free = faces.filterNot { box.contains(it.x, it.y) }.map { it.copy(x = it.x + left, y = it.y + top) }
                 main.post {
                     if (!watching) return@post
-                    numbers.faces = if (numberPeople && !videoMode) tracker.update(faces) else emptyList()
-                    main.postDelayed(this, 60)
+                    if (!videoMode) keepFacesFree(faces, box, height)
+                    numbers.faces = if (numberPeople && !videoMode) tracker.update(free) else emptyList()
+                    main.postDelayed(this, if (numberPeople) 60 else 500)
                 }
             }
         }
@@ -349,6 +397,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         source.start()
+        holding.enable()
+        main.postDelayed(settle, 1_000) // a phone that lies flat from the start says nothing
         main.post(tick)
         watching = true
         main.post(watchFaces)
@@ -362,6 +412,9 @@ class MainActivity : AppCompatActivity() {
         recording?.stop()
         stopCountdown()
         source.stop()
+        holding.disable()
+        held = null
+        main.removeCallbacks(settle)
         main.removeCallbacks(tick)
         watching = false
         main.removeCallbacks(watchFaces)
@@ -410,7 +463,8 @@ class MainActivity : AppCompatActivity() {
     private val numberPeople get() = peopleFeature && prefs.getBoolean("numbers_shown", true)
     private val turn get() = prefs.getInt("turn", 0)
 
-    private fun applyTurn() { requestedOrientation = TURNS[turn].first }
+    /** The screen follows the phone. What is chosen with Turn counts while the phone lies flat and has no upright. */
+    private fun applyTurn() { requestedOrientation = TURNS[if (lying) turn else 0].first }
 
     private val manual get() = prefs.getBoolean("manual_on", false)
 
@@ -764,11 +818,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun takePhoto() {
         if (!granted(CAMERA) || busy) return
-        val photoStamp = source.current()
+        val photoStamp = currentStamp()
         val location = source.position()
         val numberPeople = numberPeople
-        // The photo is turned like the screen, also when the phone lies flat or the screen is held in landscape.
-        val upright = camera.cameraInfo?.getSensorRotationDegrees(ViewCompat.getDisplay(preview)?.rotation ?: Surface.ROTATION_0)
+        // The photo is turned like the screen. A screen locked with Turn does not follow the phone, so there it goes by how the phone is held.
+        val hold = held.takeIf { turn != 0 } ?: ViewCompat.getDisplay(preview)?.rotation ?: Surface.ROTATION_0
+        val upright = camera.cameraInfo?.getSensorRotationDegrees(hold)
         // Quiet on a silenced phone, and while filming, where the click would be in the video.
         val click = recording == null && getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL
         val look = when {
@@ -886,8 +941,8 @@ class MainActivity : AppCompatActivity() {
                         override fun onCaptureSuccess(image: ImageProxy) {
                             val added = runCatching {
                                 image.use {
-                                    turn = shot.rotation ?: it.imageInfo.rotationDegrees
                                     val raw = it.toBitmap()
+                                    turn = Pictures.turn(shot.rotation, it.imageInfo.rotationDegrees, raw.width, raw.height)
                                     shots += Pictures.toMat(raw, it.cropRect)
                                     raw.recycle()
                                 }
@@ -917,7 +972,8 @@ class MainActivity : AppCompatActivity() {
 
     /** The upright photo out of a single shot, made better when [look] asks for it. */
     private fun develop(image: ImageProxy, shot: Shot, look: Pictures.Look?): Bitmap {
-        val photo = turned(image.toBitmap(), image.cropRect, shot.rotation ?: image.imageInfo.rotationDegrees)
+        val raw = image.toBitmap()
+        val photo = turned(raw, image.cropRect, Pictures.turn(shot.rotation, image.imageInfo.rotationDegrees, raw.width, raw.height))
         // The plain photo is better than none.
         if (look != null) runCatching { Pictures.finish(photo, look) }.onFailure { Log.e(TAG, "Could not improve the photo", it) }
         return photo
@@ -928,13 +984,13 @@ class MainActivity : AppCompatActivity() {
         val location = shot.location
         val numberPeople = shot.numberPeople
         val canvas = Canvas(photo)
-        // Look before the stamp is on; people under the stamp get no number.
-        val everybody = if (!numberPeople) emptyList() else {
-            // Without numbers is better than no photo at all.
-            runCatching { People.find(this, photo, People.PHOTO) }.onFailure { Log.e(TAG, "Face search failed", it) }.getOrDefault(emptyList())
+        // Look before the stamp is on, it keeps faces free where it can; people under the stamp get no number.
+        val everybody = run {
+            // Without numbers is better than no photo at all. Only for the stamp, one quick look is enough.
+            runCatching { People.find(this, photo, if (numberPeople) People.PHOTO else People.LIVE) }.onFailure { Log.e(TAG, "Face search failed", it) }.getOrDefault(emptyList())
         }
         val renderer = StampRenderer()
-        renderer.draw(canvas, photo.width, photo.height, stamp)
+        renderer.draw(canvas, photo.width, photo.height, stamp, everybody)
         if (numberPeople) {
             val faces = everybody.filterNot { renderer.area.contains(it.x / photo.width, it.y / photo.height) }
             People.drawNumbers(canvas, faces)
@@ -1054,6 +1110,9 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val TAG = "GeoStamp"
         val TIMERS = listOf(0, 3, 10)
+        /** Kept here because turning restarts the screen, and a new one that starts wrong would turn again. */
+        private var lying = false
+
         val TURNS = listOf(
             ActivityInfo.SCREEN_ORIENTATION_SENSOR to R.string.turn_auto,
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE to R.string.turn_landscape,

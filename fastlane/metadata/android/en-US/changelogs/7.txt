@@ -1,0 +1,3 @@
+- Fixed: selfies saved lying on their side
+- The screen now follows how you hold the phone; Turn decides while it lies flat
+- The stamp moves to the other end when it would cover a face

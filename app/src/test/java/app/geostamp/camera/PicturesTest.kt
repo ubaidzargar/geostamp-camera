@@ -1,10 +1,25 @@
 package app.geostamp.camera
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
 class PicturesTest {
+    @Test
+    fun turnsAPhotoOnlyOnce() {
+        assertEquals(270, Pictures.turn(270, 270, 4000, 3000)) // selfie, as most phones hand it over
+        assertEquals(0, Pictures.turn(270, 0, 3000, 4000)) // selfie the phone already turned
+        assertEquals(0, Pictures.turn(270, 270, 3000, 4000)) // the same, on a phone that does not say so
+        assertEquals(0, Pictures.turn(180, 0, 4000, 3000)) // already turned, in landscape
+        assertEquals(180, Pictures.turn(180, 180, 4000, 3000))
+        assertEquals(90, Pictures.turn(90, 0, 4000, 3000)) // what CameraX says is out of date
+        assertEquals(90, Pictures.turn(null, 90, 4000, 3000))
+    }
+
+    @Test
+    fun knowsHowThePhoneIsHeld() = assertEquals(listOf(0, 3, 2, 1, 0), listOf(10, 90, 180, 270, 350).map(Pictures::held))
+
     @Test
     fun brighterShotIsNotMovement() {
         val random = Random(1)

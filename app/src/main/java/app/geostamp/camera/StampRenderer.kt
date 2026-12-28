@@ -24,12 +24,14 @@ class StampRenderer {
     @Volatile var area = RectF()
         private set
 
-    fun draw(canvas: Canvas, width: Int, height: Int, stamp: Stamp) {
+    /** Goes to the other end of the picture when it covers fewer [faces] there. */
+    fun draw(canvas: Canvas, width: Int, height: Int, stamp: Stamp, faces: List<People.Face> = emptyList()) {
         val margin = min(width, height) * 0.02f
         val boxWidth = (min(width.toFloat(), height * 1.2f) - 2 * margin).toInt()
         val box = cached?.takeIf { it.first == stamp && it.second == boxWidth }?.third
             ?: render(stamp, boxWidth).also { cached = Triple(stamp, boxWidth, it) }
-        val top = if (stamp.top) margin else height - margin - box.height
+        val ends = listOf(margin, height - margin - box.height).let { if (stamp.top) it else it.reversed() }
+        val top = ends.minBy { People.covered(faces, margin, it, margin + box.width, it + box.height) } // the first one when equal
         canvas.drawBitmap(box, margin, top, null)
         area = RectF(margin / width, top / height, (margin + box.width) / width, (top + box.height) / height)
     }

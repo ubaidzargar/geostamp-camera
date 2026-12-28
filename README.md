@@ -49,7 +49,8 @@ Faces are detected only on your phone. A face that is turned away or covered can
 - Switches between Auto and Manual with one tap on the camera screen. The Map button updates the map and address
 - Numbers the people in group photos: 1, 2, 3 above each face. This is off until you [turn it on](#number-the-people-in-a-group-photo)
 - Plays a shutter sound, except while recording or when the phone is on silent or vibrate
-- Works in portrait and landscape. It rotates with the phone, or you can fix it with the Turn button
+- Works in portrait and landscape. It rotates with the phone. With the Turn button you choose how it stays while the phone lies flat
+- Moves the stamp to the other end of the photo when it would cover a face
 - Offers a dark, light or text-only stamp, at the top or bottom
 - Saves everything on the stamp in the photo's EXIF and XMP data too, including details you entered. A location you entered becomes the photo's GPS position
 - Saves the GPS position in videos. The other details appear only in the picture

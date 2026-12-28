@@ -12,6 +12,13 @@ class PeopleTest {
         assertEquals(emptyList<Face>(), People.inOrder(emptyList()))
     }
 
+    @Test fun knowsWhichFacesTheStampWouldCover() {
+        val faces = listOf(Face(100f, 100f, 20f), Face(300f, 700f, 20f))
+        assertEquals(0, People.covered(faces, 0f, 200f, 400f, 600f))
+        assertEquals(1, People.covered(faces, 0f, 720f, 400f, 900f)) // only the chin
+        assertEquals(0, People.covered(faces, 0f, 600f, 200f, 900f)) // beside the face
+    }
+
     @Test fun numbersStayWhilePanningButGhostsNeverShow() {
         val a = Face(100f, 100f, 20f)
         val b = Face(300f, 100f, 20f)

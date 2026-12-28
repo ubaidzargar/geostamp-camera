@@ -1,6 +1,7 @@
 package app.geostamp.camera
 
 import android.graphics.Bitmap
+import android.view.Surface
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
 import org.opencv.calib3d.Calib3d
@@ -36,6 +37,24 @@ object Pictures {
     /** Merging keeps every shot in memory, so very big ones are made this long at most. */
     private const val LONGEST = 4096
     private const val ROWS = 256 // work with decimals in strips, not on the whole photo: that needs far less memory
+
+    /** The [Surface] rotation for a phone turned by [degrees], as the orientation sensor counts them. */
+    fun held(degrees: Int) = when (degrees) {
+        in 45 until 135 -> Surface.ROTATION_270
+        in 135 until 225 -> Surface.ROTATION_180
+        in 225 until 315 -> Surface.ROTATION_90
+        else -> Surface.ROTATION_0
+    }
+
+    /**
+     * How far a photo of [width] x [height] still has to be turned. Sensors are wide, so a tall photo was already turned by the phone,
+     * as some do, often only with the front camera. [reported] is what CameraX says is left; alone it is not enough, it can be out of date after a change of mode.
+     */
+    fun turn(wanted: Int?, reported: Int, width: Int, height: Int) = when {
+        wanted == null -> reported
+        height > width || (reported == 0 && wanted == 180) -> 0
+        else -> wanted
+    }
 
     fun toMat(bitmap: Bitmap, crop: android.graphics.Rect): Mat {
         check(OpenCVLoader.initLocal()) { "OpenCV did not load" }
