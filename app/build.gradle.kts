@@ -17,8 +17,8 @@ android {
         applicationId = "app.geostamp.camera"
         minSdk = 23
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.2"
+        versionCode = 8
+        versionName = "1.2.3"
         manifestPlaceholders["label"] = "@string/app_name"
         if (project.hasProperty("beta")) { // ./gradlew -Pbeta: a test version that installs next to the normal app
             applicationIdSuffix = ".beta"

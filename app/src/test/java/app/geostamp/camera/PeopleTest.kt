@@ -23,8 +23,8 @@ class PeopleTest {
         val a = Face(100f, 100f, 20f)
         val b = Face(300f, 100f, 20f)
         val tracker = People.Tracker()
-        assertEquals(emptyList<Face>(), tracker.update(listOf(a, b)))
-        assertEquals(listOf(a, b), tracker.update(listOf(a, b, Face(700f, 700f, 20f)))) // a ghost, seen only once
+        assertEquals(listOf(a), tracker.update(listOf(a, b.copy(score = 0.5f)))) // a doubtful one has to come twice
+        assertEquals(listOf(a, b), tracker.update(listOf(a, b, Face(700f, 700f, 20f, 0.5f)))) // a ghost, seen only once
         // The camera moves 30 to the side and b is lost in the blur: b moves along.
         assertEquals(listOf(130f, 330f), tracker.update(listOf(a.copy(x = 130f))).map { it.x })
         assertEquals(2, tracker.update(listOf(a.copy(x = 130f))).size)

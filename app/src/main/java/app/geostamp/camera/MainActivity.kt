@@ -150,6 +150,8 @@ class MainActivity : AppCompatActivity() {
     private var counting = false
     /** A photo is being taken, from the press to the last shot of a series. */
     private var busy = false
+    /** The shutter was pressed while the camera was still busy: that photo comes next. */
+    private var again = false
     private var filling: ObjectAnimator? = null
     private var waitStart = 0L
 
@@ -201,6 +203,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The stamp is at the other end than chosen in the settings, to keep faces free. */
     private var moved = false
+    private var looks = 0
     /** How often in a row the live faces asked for the stamp to change ends. */
     private var asked = 0
     private fun currentStamp() = source.current().let { it.copy(top = it.top != moved) }
@@ -230,6 +233,8 @@ class MainActivity : AppCompatActivity() {
                 main.postDelayed(this, 500)
                 return
             }
+            // One thorough look, then two quick ones: as many as the numbers stay for a face that was missed.
+            val sides = if (!numberPeople || looks++ % 3 == 0) People.LIVE else People.QUICK
             faceFinder.execute {
                 // The picture lies in the middle of the view, in the shape of the photo.
                 val long = this@MainActivity.shape
@@ -237,17 +242,17 @@ class MainActivity : AppCompatActivity() {
                 val width = minOf(picture.width.toFloat(), picture.height * shape)
                 val left = (picture.width - width) / 2
                 val top = (picture.height - width / shape) / 2
-                val faces = runCatching { People.find(this@MainActivity, picture, People.LIVE) }.onFailure { Log.w(TAG, "Face search failed", it) }.getOrDefault(emptyList())
+                val faces = runCatching { People.find(this@MainActivity, picture, sides) }.onFailure { Log.w(TAG, "Face search failed", it) }.getOrDefault(emptyList())
                     .map { it.copy(x = it.x - left, y = it.y - top) }
                 val height = width / shape
                 val area = liveStamp.area
                 val box = RectF(area.left * width, area.top * height, area.right * width, area.bottom * height)
-                val free = faces.filterNot { box.contains(it.x, it.y) }.map { it.copy(x = it.x + left, y = it.y + top) }
+                val shown = faces.map { it.copy(x = it.x + left, y = it.y + top) }
                 main.post {
                     if (!watching) return@post
                     if (!videoMode) keepFacesFree(faces, box, height)
-                    numbers.faces = if (numberPeople && !videoMode) tracker.update(free) else emptyList()
-                    main.postDelayed(this, if (numberPeople) 60 else 500)
+                    numbers.faces = if (numberPeople && !videoMode) tracker.update(shown) else emptyList()
+                    main.postDelayed(this, if (numberPeople) 15 else 500)
                 }
             }
         }
@@ -413,6 +418,7 @@ class MainActivity : AppCompatActivity() {
         stopCountdown()
         source.stop()
         holding.disable()
+        again = false
         held = null
         main.removeCallbacks(settle)
         main.removeCallbacks(tick)
@@ -790,7 +796,7 @@ class MainActivity : AppCompatActivity() {
         when {
             videoMode -> toggleRecording()
             counting -> stopCountdown()
-            busy -> Unit
+            busy -> again = !takesSeries
             timer > 0 -> { countdown = timer; counting = true; count.run() }
             else -> takePhoto()
         }
@@ -837,8 +843,10 @@ class MainActivity : AppCompatActivity() {
             override fun onCaptureStarted() = clickOnce(shot)
 
             override fun onCaptureSuccess(image: ImageProxy) {
-                val result = runCatching { image.use { stampAndSave(develop(it, shot, look), shot) } }
-                main.post { setBusy(false); result.onSuccess(::showLast).onFailure(::showError) }
+                val photo = runCatching { image.use { upright(it, shot) } }
+                main.post { setBusy(false) } // the next photo can be taken while this one is finished and saved
+                val result = photo.mapCatching { stampAndSave(develop(it, look), shot) }
+                main.post { result.onSuccess(::showLast).onFailure(::showError) }
             }
 
             override fun onError(e: ImageCaptureException) {
@@ -882,10 +890,11 @@ class MainActivity : AppCompatActivity() {
             if (!now) saver.shutdown()
             return
         }
-        shutter.isEnabled = !now
+        shutter.isEnabled = !now || !takesSeries
         showWait(now)
         guides.message = ""
         showControls()
+        if (!now && again) { again = false; press() }
     }
 
     /** Several shots in a row, made into one photo: equal ones for Night; normal, darker and lighter ones for HDR. */
@@ -970,10 +979,13 @@ class MainActivity : AppCompatActivity() {
         return if (photo.isMutable) photo else photo.copy(Bitmap.Config.ARGB_8888, true)
     }
 
-    /** The upright photo out of a single shot, made better when [look] asks for it. */
-    private fun develop(image: ImageProxy, shot: Shot, look: Pictures.Look?): Bitmap {
+    private fun upright(image: ImageProxy, shot: Shot): Bitmap {
         val raw = image.toBitmap()
-        val photo = turned(raw, image.cropRect, Pictures.turn(shot.rotation, image.imageInfo.rotationDegrees, raw.width, raw.height))
+        return turned(raw, image.cropRect, Pictures.turn(shot.rotation, image.imageInfo.rotationDegrees, raw.width, raw.height))
+    }
+
+    /** Makes [photo] better when [look] asks for it. */
+    private fun develop(photo: Bitmap, look: Pictures.Look?): Bitmap {
         // The plain photo is better than none.
         if (look != null) runCatching { Pictures.finish(photo, look) }.onFailure { Log.e(TAG, "Could not improve the photo", it) }
         return photo
@@ -984,7 +996,7 @@ class MainActivity : AppCompatActivity() {
         val location = shot.location
         val numberPeople = shot.numberPeople
         val canvas = Canvas(photo)
-        // Look before the stamp is on, it keeps faces free where it can; people under the stamp get no number.
+        // Look before the stamp is on, it keeps faces free where it can.
         val everybody = run {
             // Without numbers is better than no photo at all. Only for the stamp, one quick look is enough.
             runCatching { People.find(this, photo, if (numberPeople) People.PHOTO else People.LIVE) }.onFailure { Log.e(TAG, "Face search failed", it) }.getOrDefault(emptyList())
@@ -992,9 +1004,8 @@ class MainActivity : AppCompatActivity() {
         val renderer = StampRenderer()
         renderer.draw(canvas, photo.width, photo.height, stamp, everybody)
         if (numberPeople) {
-            val faces = everybody.filterNot { renderer.area.contains(it.x / photo.width, it.y / photo.height) }
-            People.drawNumbers(canvas, faces)
-            val message = if (faces.isEmpty()) getString(R.string.no_people) else resources.getQuantityString(R.plurals.people, faces.size, faces.size)
+            People.drawNumbers(canvas, everybody) // over the stamp too, or the count would be wrong
+            val message = if (everybody.isEmpty()) getString(R.string.no_people) else resources.getQuantityString(R.plurals.people, everybody.size, everybody.size)
             main.post { if (!isDestroyed) Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         }
 

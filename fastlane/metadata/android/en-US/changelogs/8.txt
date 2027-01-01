@@ -1,0 +1,4 @@
+- The next photo can be taken at once: saving goes on in the background
+- People are counted better: fewer numbers on walls and hands, and people behind the stamp count too
+- Live numbers show sooner and follow moving faces
+- A number moves beside the head when there is no room above it
